@@ -1,0 +1,23 @@
+{
+  "name": "counter-strafe-trainer",
+  "productName": "Counter Strafe Trainer",
+  "version": "1.0.0",
+  "description": "Counter strafe timing trainer",
+  "author": "Seb",
+  "main": "app/main.cjs",
+  "type": "module",
+  "devDependencies": {
+    "@fontsource/barlow": "^6.0.2",
+    "@fontsource/saira-condensed": "^6.0.1",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
+    "three": "^0.188.0"
+  },
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/model.test.mjs",
+    "unpacked": "electron-builder --win --dir --config builder.json --publish never",
+    "installer": "makensis installer.nsi"
+  }
+}

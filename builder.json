@@ -1,0 +1,20 @@
+{
+  "appId": "app.counterstrafe.trainer",
+  "productName": "Counter Strafe Trainer",
+  "electronVersion": "45.8.3",
+  "npmRebuild": false,
+  "files": [
+    "app/**/*",
+    "package.json",
+    "!node_modules/**/*"
+  ],
+  "electronLanguages": [
+    "en-US"
+  ],
+  "directories": {
+    "output": "dist/win"
+  },
+  "win": {
+    "icon": "icon.ico"
+  }
+}

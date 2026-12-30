@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Counter Strafe Trainer</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<link rel="stylesheet" href="style.css"></head><body>
+<canvas id="scene"></canvas>
+<div id="cross"><i></i><i></i><i></i><i></i></div>
+<section id="hud">
+  <div id="verdict"><strong></strong><span></span></div>
+  <div id="last"><h2>Last strafe</h2><canvas id="chart"></canvas><dl id="nums"></dl></div>
+  <div id="keys"><kbd id="kA">A</kbd><kbd id="kD">D</kbd></div>
+  <div id="speed"><b><span id="mps">0.0</span> m/s</b><div class="bar"><i id="fill"></i><u></u></div><small id="state">Accurate</small></div>
+  <div id="tally"><span id="score"></span><div id="dots"></div></div>
+</section>
+<main id="menu">
+  <div class="card">
+    <div class="left">
+      <h1>Counter strafe trainer</h1>
+      <p id="intro">Peek out from the pillar with A or D. Let go, tap the opposite key, and click once you have stopped. The next target is always on the other side.</p>
+      <div id="result" hidden></div>
+      <div class="row"><button id="practice" class="main">Practice</button><button id="test">20-shot test</button><button id="quit" class="quiet">Quit</button></div>
+      <p class="hint">Esc brings you back here. F11 switches full screen.</p>
+      <p id="msg" role="status"></p>
+    </div>
+    <form class="right">
+      <label for="gun">Gun</label><select id="gun"><option value="phantom">Phantom, 5.4 m/s</option><option value="vandal">Vandal, 5.4 m/s</option><option value="classic">Classic, 5.73 m/s</option></select>
+      <label for="sens">Valorant sensitivity</label><input id="sens" type="number" min="0.01" max="10" step="0.01">
+      <label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.05">
+      <label for="build">Time to reach full speed: <output id="buildOut"></output></label><input id="build" type="range" min="140" max="400" step="4">
+      <button id="reset" class="quiet" type="button">Reset to 264 ms</button>
+    </form>
+    <details><summary>Which numbers are from Valorant?</summary>
+      <ul>
+        <li><b>From Valorant's wiki and patch notes:</b> run speed, fire rate and first-shot spread for each gun, and being accurate below 27.5% of run speed (patch 3.0).</li>
+        <li><b>From a Riot developer's 2020 Phantom test, reported second-hand:</b> after a counter strafe you are at 25% speed in 104 ms and stopped in 160 ms. Just letting go takes 110 ms and 170 ms. Riot called these approximate.</li>
+        <li><b>Estimates:</b> the time to build up to full speed, because no published figure turned up. The 264 ms start value assumes Valorant keeps its game engine's default. Slide it until it feels like your game. Stopping with the Classic, and how far shots spread between walking and running, are estimates too.</li>
+        <li><b>View and mouse:</b> sensitivity uses Valorant's 0.07 degrees per mouse count, as listed by sensitivity converters. The 103 degree view is the commonly quoted figure, not one checked against Riot.</li>
+      </ul></details>
+  </div>
+</main>
+<script type="module" src="game.js"></script></body></html>
