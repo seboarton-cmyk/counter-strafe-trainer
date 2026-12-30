@@ -14,3 +14,5 @@ test('they peek you: hidden behind cover from anywhere, visible when out', () =>
   const sc = SCENARIOS.peekers; for (const [wx, wz] of sc.walls) for (let px = -sc.edge; px <= sc.edge; px += 0.5) {
     assert.ok(hiddenFrom(sc, px, wx, wz - 0.6), `seen at ${px} behind ${wx}`); for (const s of [-1, 1]) assert.ok(!hiddenFrom(sc, px, wx + s * sc.out, wz - 0.6)); }
 });
+
+test('enemies can also be hidden when you stand further forward or back',async()=>{const {SCENARIOS,options,hiddenFrom}=await import('../app/scenarios.js');let n=0,none=0;for(const sc of Object.values(SCENARIOS)){if(sc.out)continue;for(const pz of [-3,-1.5,1,2])for(let px=-sc.edge;px<=sc.edge;px+=.5){const o=options(sc,px,pz);n++;if(!o.length)none++;o.forEach(p=>assert.ok(hiddenFrom(sc,px,p.x,p.z,pz)))}}assert.ok(none/n<.05,`${none} of ${n} places have nowhere to hide`)});

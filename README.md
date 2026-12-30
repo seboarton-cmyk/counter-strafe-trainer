@@ -12,8 +12,9 @@ A Windows app for practising counter strafing. Strafe with A or D, stop, and sho
 | --- | --- | --- |
 | Run speed, Phantom and Vandal | 5.4 m/s | [Valorant wiki](https://wiki.playvalorant.com/en-us/Vandal) |
 | Accurate below | 27.5% of run speed | [Patch 3.0 notes](https://playvalorant.com/en-gb/news/game-updates/valorant-patch-notes-3-0) |
-| Counter strafe to 61%, 25% and 0% speed | 55, 104, 160 ms | Riot developer test, 2020, [reported second-hand](https://turbosmurfs.gg/article/how-to-improve-aim-in-valorant) |
+| Counter strafe to 61%, 25% and 0% speed | 55, 104, 160 ms | Riot developer test, 2020, [copied by a developer post tracker](https://devtrackers.gg/valorant/p/f29d0021-walking-running-accuracy-too-high) |
 | Letting go to 61%, 25% and 0% speed | 65, 110, 170 ms | Same test |
+| Walking speed (Shift) | 61% of run speed | Same test |
 | Time to reach full speed | 264 ms | Estimate. No published figure found. Adjustable in the menu |
 
 The movement code is in `app/model.js`.

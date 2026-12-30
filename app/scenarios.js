@@ -1,4 +1,4 @@
-// Scenarios. The player stands at z = 0 and moves along x. Metres. Walls are [x, z, width, depth] and taller than a player.
+// Scenarios. The player starts at z = 0 and strafes along x. Metres. Walls are [x, z, width, depth] and taller than a player.
 const range = (a, b, s) => Array.from({ length: Math.round((b - a) / s) + 1 }, (_, i) => a + i * s);
 const spots = (xs, zs) => zs.flatMap(z => xs.map(x => [x, z]));
 export const SCENARIOS = {
@@ -19,36 +19,36 @@ export const SCENARIOS = {
 export const MIX = { name: 'Mix', about: 'The layout changes every three targets.' };
 
 // Does a tall wall block the line from the player at (px, 0) to (x, z)?
-export function blocked(sc, px, x, z) {
+export function blocked(sc, px, x, z, pz = 0) {
   return sc.walls.some(([wx, wz, w, d]) => {
     let lo = 0, hi = 1;
-    for (const [a, b, c, h] of [[px, x - px, wx, w / 2], [0, z, wz, d / 2]]) {
+    for (const [a, b, c, h] of [[px, x - px, wx, w / 2], [pz, z - pz, wz, d / 2]]) {
       if (Math.abs(b) < 1e-9) { if (Math.abs(a - c) > h) return false; continue; }
       const t1 = (c - h - a) / b, t2 = (c + h - a) / b; lo = Math.max(lo, Math.min(t1, t2)); hi = Math.min(hi, Math.max(t1, t2));
     }
     return lo < hi;
   });
 }
-const some = (sc, px, x, z, list) => list.some(o => !blocked(sc, px, x + o, z));
-export const hiddenFrom = (sc, px, x, z) => !some(sc, px, x, z, [-0.38, -0.2, 0, 0.2, 0.38]);
-export const headShows = (sc, px, x, z) => !blocked(sc, px, x - 0.14, z) && !blocked(sc, px, x + 0.14, z);
+const some = (sc, px, x, z, list, pz) => list.some(o => !blocked(sc, px, x + o, z, pz));
+export const hiddenFrom = (sc, px, x, z, pz = 0) => !some(sc, px, x, z, [-0.38, -0.2, 0, 0.2, 0.38], pz);
+export const headShows = (sc, px, x, z, pz = 0) => !blocked(sc, px, x - 0.14, z, pz) && !blocked(sc, px, x + 0.14, z, pz);
 const insideWall = (sc, x, z) => [...sc.walls, ...(sc.low || [])].some(([wx, wz, w, d]) => Math.abs(x - wx) < w / 2 + 0.4 && Math.abs(z - wz) < d / 2 + 0.3);
 
 // Every spot hidden from px, with the direction and distance to strafe until the head shows.
-export function options(sc, px) {
+export function options(sc, px, pz = 0) {
   const out = [];
   for (const [x, z] of sc.spots) {
-    if (insideWall(sc, x, z) || !hiddenFrom(sc, px, x, z)) continue;
+    if (insideWall(sc, x, z) || !hiddenFrom(sc, px, x, z, pz)) continue;
     let near = null;
     for (const side of [-1, 1]) for (let d = 0.1; side * px + d <= sc.edge - 0.8 && (!near || d < near.travel); d += 0.1)
-      if (headShows(sc, px + side * d, x, z)) { near = { x, z, side, travel: d }; break; }
+      if (headShows(sc, px + side * d, x, z, pz)) { near = { x, z, side, travel: d }; break; }
     if (near) out.push(near);
   }
   return out;
 }
 // Pick one. The side is chosen first, so left and right come up equally often where both are possible.
-export function pick(sc, px, rnd = Math.random, taken = []) {
-  const all = options(sc, px).filter(o => taken.every(t => Math.hypot(t.x - o.x, t.z - o.z) > 1.5));
+export function pick(sc, px, rnd = Math.random, taken = [], pz = 0) {
+  const all = options(sc, px, pz).filter(o => taken.every(t => Math.hypot(t.x - o.x, t.z - o.z) > 1.5));
   let list = all.filter(o => o.travel >= sc.travel[0] && o.travel <= sc.travel[1]);
   if (!list.length) list = all;
   if (!list.length) return null;

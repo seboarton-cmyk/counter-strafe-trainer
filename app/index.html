@@ -7,9 +7,9 @@
 <section id="hud">
   <div id="verdict"><strong></strong><span></span></div>
   <div id="last"><h2>Last strafe</h2><canvas id="chart"></canvas><dl id="nums"></dl></div>
-  <div id="keys"><kbd id="kA">A</kbd><kbd id="kD">D</kbd></div>
+  <div id="keys"><kbd id="kW">W</kbd><div><kbd id="kA">A</kbd><kbd id="kS">S</kbd><kbd id="kD">D</kbd></div></div>
   <div id="speed"><b><span id="mps">0.0</span> m/s</b><div class="bar"><i id="fill"></i><u></u></div><small id="state">Accurate</small></div>
-  <div id="tally"><span id="score"></span><div id="dots"></div></div>
+  <div id="tally"><span id="score"></span><div id="dots"></div><span id="fps"></span></div>
 </section>
 <main id="menu">
   <section id="title">
@@ -24,7 +24,7 @@
     <div id="scenes" role="group" aria-label="Scenario"></div>
     <h2>Pick a map</h2>
     <div id="maps" role="group" aria-label="Map"></div>
-    <p class="hint">Strafe with A or D, let go, tap the opposite key, and click once you have stopped.</p>
+    <p class="hint">Strafe with A or D, let go, tap the opposite key, and click once you have stopped. W and S also move you, and Shift walks.</p>
     <div class="row"><button id="practice" class="main" type="button"><span id="practiceText">Practice</span> <small>Enter</small></button><button id="test" type="button">20-shot test</button><button id="back1" class="quiet" type="button">Back</button></div>
     <p id="msg" role="status"></p>
     <p class="hint">Press Esc while playing to come back here.</p>
@@ -48,7 +48,7 @@
     <details><summary>Which numbers are from Valorant?</summary>
       <ul>
         <li><b>From Valorant's wiki and patch notes:</b> run speed, fire rate and first-shot spread (the rifles use the Phantom's and Vandal's numbers, the pistol the Classic's), and being accurate below 27.5% of run speed (patch 3.0).</li>
-        <li><b>From a Riot developer's 2020 Phantom test, reported second-hand:</b> after a counter strafe you are at 25% speed in 104 ms and stopped in 160 ms. Just letting go takes 110 ms and 170 ms. Riot called these approximate.</li>
+        <li><b>From a Riot developer's 2020 Phantom test, reported second-hand:</b> after a counter strafe you are at 25% speed in 104 ms and stopped in 160 ms. Just letting go takes 110 ms and 170 ms. Riot called these approximate. Walking at 61% of run speed comes from the same test.</li>
         <li><b>Estimates:</b> the time to build up to full speed, because no published figure turned up. The 264 ms start value assumes Valorant keeps its game engine's default. Slide it until it feels like your game. Stopping with the pistol is an estimate too. The scenario layouts are made up for practice, not copied from Valorant maps. The maps are original too.</li>
         <li><b>Stricter than Valorant:</b> if you stop without tapping the opposite key, your shot sprays and counts as a miss. In Valorant, just letting go also makes you accurate, about 6 ms later. You can turn this off. Also, any shot fired above 27.5% speed sprays across the full running spread and can't hit. In Valorant a moving shot can still get lucky.</li>
         <li><b>View and mouse:</b> sensitivity uses Valorant's 0.07 degrees per mouse count, as listed by sensitivity converters. The 103 degree view is the commonly quoted figure, not one checked against Riot.</li>

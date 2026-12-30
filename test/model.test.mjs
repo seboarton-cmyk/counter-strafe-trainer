@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import {advance,timeTo,judge,countered,STOP,DEADZONE} from '../app/model.js';
+import {advance,timeTo,judge,countered,move,WALK,STOP,DEADZONE} from '../app/model.js';
 const near=(a,b,e=1e-6)=>assert.ok(Math.abs(a-b)<=e,`${a} vs ${b}`);
 for(const [n,d] of [['counter',-1],['release',0]]) test(`${n}: matches all three published times`,()=>{
   STOP[n].forEach((t,i)=>{const s=advance({x:0,v:5.4},d,t,5.4);near(s.v,[.61,.25,0][i]*5.4,1e-9);near(timeTo(5.4,[.61,.25,0][i]*5.4,d),t)})});
@@ -17,3 +17,10 @@ test('stopping without a counter strafe fails only when it is required',()=>{con
   assert.equal(judge(b).kind,'clean');const r=judge({...b,must:true});assert.equal(r.kind,'nocounter');assert.equal(r.ok,false);
   assert.equal(judge({...b,must:true,oppAt:5}).ok,true);assert.equal(judge({...b,must:true,oppAt:-20}).ok,true);assert.equal(judge({...b,must:true,oppAt:150}).kind,'nocounter');
   assert.equal(judge({...b,must:true,v:4}).kind,'early');assert.equal(countered({oppAt:3,relAt:null}),true)});
+
+const at=()=>({x:0,z:0,vx:0,vz:0}),sp=s=>Math.hypot(s.vx,s.vz);
+test('floor plan: a straight strafe is identical to the exact model, in any direction',()=>{for(const a of [0,.4,2.2]){const u={x:Math.cos(a),z:-Math.sin(a)},o={x:-u.x,z:-u.z},s=at(),q={x:0,v:0};move(s,u,400,5.4);advance(q,1,400,5.4);move(s,o,104,5.4);advance(q,-1,104,5.4);near(sp(s),Math.abs(q.v),1e-6);near(Math.hypot(s.x,s.z),q.x,1e-6);near(sp(s),.25*5.4,1e-6)}});
+test('floor plan: diagonals are not faster, and swapping one key keeps the other direction going',()=>{const r=Math.SQRT1_2,s=at();move(s,{x:r,z:-r},500,5.4);near(sp(s),5.4,1e-6);move(s,{x:0,z:-1},300,5.4);near(s.vx,0,1e-6);near(s.vz,-5.4,1e-6)});
+test('floor plan: turning costs little speed and never adds any',()=>{const s=at();move(s,{x:1,z:0},400,5.4);for(let i=1;i<=40;i++){move(s,{x:Math.cos(i*.01),z:Math.sin(i*.01)},5,5.4);assert.ok(sp(s)<=5.4+1e-9&&sp(s)>4.6,`${sp(s)}`)}});
+test('floor plan: frame rate does not change a turn by a noticeable amount',()=>{const run=h=>{const s=at();for(const[u,T]of[[{x:1,z:0},400],[{x:.6,z:-.8},120],[{x:-1,z:0},90],[null,300]]){let l=T;while(l>1e-9){const d=Math.min(h,l);move(s,u,d,5.4);l-=d}}return s},a=run(1000/60),b=run(1000/240);near(a.x,b.x,.004);near(a.z,b.z,.004)});
+test('walking slows you to 61%, and is still too fast to shoot',()=>{const s=at();move(s,{x:1,z:0},400,5.4);move(s,{x:1,z:0},200,5.4*WALK);near(sp(s),5.4*WALK,1e-6);assert.ok(WALK>DEADZONE)});

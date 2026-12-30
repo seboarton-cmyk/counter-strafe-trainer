@@ -1,7 +1,9 @@
 import * as T from './lib/three.module.js';
-import { advance, timeTo, judge, countered, DEADZONE } from './model.js';
+import { advance, timeTo, judge, countered, DEADZONE, move, WALK } from './model.js';
 import { MAPS, RANDOM, TILE, scenery, reseed } from './maps.js';
 import { makeSky, makeFloorMirror, makePipeline } from './graphics.js';
+import { bake } from './bake.js';
+import { makeFigure, makeStick, makeEffects } from './actors.js';
 import { SCENARIOS, MIX, pick, headShows } from './scenarios.js';
 const $ = i => document.getElementById(i);
 
@@ -96,64 +98,34 @@ for (const [k, sc] of Object.entries(SCENARIOS)) {
 const looks = {}, pmrem = new T.PMREMGenerator(renderer), dot = document.createElement('canvas'), snow = new T.Points(new T.BufferGeometry(), new T.PointsMaterial({ color: '#ffffff', size: 0.045, map: new T.CanvasTexture(dot), depthWrite: false, transparent: true, opacity: 0.85 }));
 dot.width = dot.height = 32; { const x = dot.getContext('2d'); x.fillStyle = '#fff'; x.beginPath(); x.arc(16, 16, 15, 0, 7); x.fill(); }
 snow.geometry.setAttribute('position', new T.BufferAttribute(Float32Array.from({ length: 1500 }, (_, i) => i % 3 === 1 ? Math.random() * 8 : i % 3 ? -Math.random() * 21 + 1 : Math.random() * 26 - 13), 3)); snow.frustumCulled = false; scene.add(snow);
-let onMap = null, hq = null; const sunDir = new T.Vector3();
+let drift = 0.6, onMap = null, hq = null; const sunDir = new T.Vector3();
 function dress(k) {
   if (k === onMap) return; onMap = k; const m = MAPS[k];
   if (!looks[k]) {
     reseed(7 + Object.keys(MAPS).indexOf(k) * 101); const g = new T.Group(), h = scenery(g), l = looks[k] = { g, mats: m.make() }; m.decor(h);
-    for (const s of [-1, 1]) for (const z of [-3.4, -8.4, -12.6, -17.3]) h.prop(m.prop, s * 12.15, z);
+    for (const s of [-1, 1]) for (const z of [-3.4, -8.4, -12.6, -17.3]) h.prop(m.prop, s * 12.15, z); bake(g);
     scene.add(g);
   }
   for (const [n, l] of Object.entries(looks)) l.g.visible = n === k;
   for (const [n, q] of Object.entries(looks[k].mats)) { Object.assign(S[n], q); S[n].metalness = n === 'floor' ? 0 : m.metal; S[n].roughness = 1; S[n].normalScale.setScalar(n === 'floor' ? 0.6 : 0.9); S[n].needsUpdate = true; }
   const [c, power, x, y, z] = m.sun; sun.color.set(c); sun.intensity = power * 1.25; sun.position.set(x * 2, y * 2, z * 2 - 9); sunDir.set(x, y, z).normalize();
-  hemi.color.set(m.hemi[0]); hemi.groundColor.set(m.hemi[1]); hemi.intensity = m.hemi[2] * 0.62; scene.fog.color.set(m.fog[0]); scene.fog.near = m.fog[1]; scene.fog.far = m.fog[2]; snow.visible = !!m.snow;
+  hemi.color.set(m.hemi[0]); hemi.groundColor.set(m.hemi[1]); hemi.intensity = m.hemi[2] * 0.62; scene.fog.color.set(m.fog[0]); scene.fog.near = m.fog[1]; scene.fog.far = m.fog[2]; snow.material.color.set(m.motes[0]).multiplyScalar(k === 'ruins' || k === 'roofs' ? 2.5 : 1); snow.material.size = m.motes[1]; drift = m.motes[2]; snow.geometry.setDrawRange(0, k === 'harbour' ? 500 : 170);
   const u = sky.material.uniforms; u.top.value.set(m.sky[0]); u.low.value.set(m.sky[1]); u.sun.value.copy(sunDir); u.sunCol.value.set(c); u.cloud.value = m.cloud; u.stars.value = m.stars || 0;
   if (!looks[k].env) { const s = new T.Scene(); s.add(sky); looks[k].env = pmrem.fromScene(s, 0, 1, 200).texture; scene.add(sky); }
   scene.environment = looks[k].env; scene.environmentIntensity = 0.55; gfx.look(m, sunDir); if (hq != null) gfx.set(hq);
 }
-const shell = mat('#f3ead9', 0.5), dark = mat('#38444c', 0.6), red = mat('#e63946', 0.5), visor = new T.MeshBasicMaterial({ color: new T.Color('#ff3b4e').multiplyScalar(2.2) });
-function makeBot() {
-  const g = new T.Group(); scene.add(g); g.visible = false;
-  const cyl = (a, b, h, x, y, m) => { const o = new T.Mesh(new T.CylinderGeometry(a, b, h, 20), m); o.position.set(x, y, 0); o.castShadow = true; g.add(o); return o; };
-  const head = new T.Mesh(new T.SphereGeometry(0.14, 24, 18), shell); head.position.y = 1.6; head.castShadow = true; g.add(head);
-  box(0.2, 0.06, 0.04, 0, 1.62, 0.125, visor, g); box(0.34, 0.24, 0.05, 0, 1.22, 0.2, dark, g); box(0.12, 0.05, 0.02, 0, 1.24, 0.232, visor, g); for (const s of [-1, 1]) { box(0.17, 0.1, 0.2, s * 0.29, 1.41, 0, dark, g); box(0.15, 0.08, 0.26, s * 0.1, 0.04, 0.05, dark, g); }
-  const parts = [head, cyl(0.24, 0.17, 0.52, 0, 1.17, red), cyl(0.16, 0.14, 0.2, 0, 0.83, dark), cyl(0.09, 0.07, 0.75, -0.1, 0.38, dark), cyl(0.09, 0.07, 0.75, 0.1, 0.38, dark)];
-  cyl(0.06, 0.06, 0.12, 0, 1.44, dark); for (const s of [-1, 1]) { const a = cyl(0.055, 0.05, 0.55, s * 0.3, 1.13, dark); a.rotation.z = s * 0.14; }
-  return { g, head, parts, up: false, seen: null, run: null };
+const shell = new T.MeshBasicMaterial();
+function makeBot() {   // the hit areas: plain invisible shapes inside the figure
+  const g = new T.Group(), fig = makeFigure(); scene.add(g); g.visible = false; g.add(fig.g);
+  const hit = (geo, x, y) => { const o = new T.Mesh(geo, shell); o.position.set(x, y, 0); o.visible = false; g.add(o); return o; }, cyl = (a, b, h, x, y) => hit(new T.CylinderGeometry(a, b, h, 20), x, y);
+  const head = hit(new T.SphereGeometry(0.14, 24, 18), 0, 1.6), parts = [head, cyl(0.24, 0.17, 0.52, 0, 1.17), cyl(0.16, 0.14, 0.2, 0, 0.83), cyl(0.09, 0.07, 0.75, -0.1, 0.38), cyl(0.09, 0.07, 0.75, 0.1, 0.38)];
+  for (const s of [-1, 1]) cyl(0.075, 0.065, 0.3, s * 0.255, 1.22).rotation.z = s * 0.2, parts.push(g.children[g.children.length - 1]);
+  return { g, head, parts, pose: fig.pose, up: false, seen: null, run: null };
 }
 const bots = [makeBot(), makeBot()];
 
-const stick = new T.Group(); cam.add(stick); stick.position.set(0.2, -0.19, -0.62); stick.scale.setScalar(0.8);
-{ // a plain wooden stick, pointing where you look
-  const wood = mat('#8a5a34', 0.85), bark = mat('#6b4226', 0.9);
-  const rod = (a, b, l, x, y, z, m, tilt = 0) => { const o = new T.Mesh(new T.CylinderGeometry(a, b, l, 9), m); o.rotation.set(-Math.PI / 2 + tilt, 0, 0); o.position.set(x, y, z); stick.add(o); return o; };
-  rod(0.013, 0.021, 0.8, 0, 0, -0.18, wood); for (const z of [0.1, -0.12, -0.36]) rod(0.021, 0.023, 0.025, 0, 0, z, bark);
-  rod(0.004, 0.009, 0.09, 0, 0.03, -0.37, bark, 0.8);
-  // held like a gun: a side branch is the grip, a twig is the trigger, the other hand supports the front
-  const glove = mat('#2b2f3a', 0.75), pad = mat('#c8323f', 0.7), sleeve = mat('#d9d2c5', 0.95), cuff = mat('#1c1f27', 0.8), v = (...a) => new T.Vector3(...a);
-  const limb = (g, a, b, r1, r2, m) => { const d = b.clone().sub(a), o = new T.Mesh(new T.CylinderGeometry(r2, r1, d.length(), 20), m); o.position.copy(a).addScaledVector(d, 0.5); o.quaternion.setFromUnitVectors(v(0, 1, 0), d.normalize()); g.add(o); return o; };
-  const blob = (g, x, y, z, a, b, c, m) => { const o = new T.Mesh(new T.SphereGeometry(1, 20, 14), m); o.position.set(x, y, z); o.scale.set(a, b, c); g.add(o); return o; };
-  const finger = (g, pts, r, m = glove) => pts.forEach((q, i) => { blob(g, ...q, r, r, r, m); if (i) limb(g, v(...pts[i - 1]), v(...q), r, r, m); });
-  const curl = (g, R, r, from, to, place) => { const n = 9, l = []; for (let i = 0; i <= n; i++) { const a = from + (to - from) * i / n; l.push(place(Math.cos(a) * R, Math.sin(a) * R)); } finger(g, l, r); };
-  const arm = (g, wrist, elbow) => { const at = k => wrist.clone().lerp(elbow, k); limb(g, wrist, at(0.16), 0.027, 0.031, glove); limb(g, at(0.12), at(0.2), 0.036, 0.037, cuff); limb(g, at(0.18), elbow, 0.036, 0.056, sleeve); };
-  const right = new T.Group(); right.position.set(0, -0.012, 0.13); right.rotation.x = -0.3; stick.add(right);
-  limb(right, v(0, 0.01, 0), v(0, -0.125, 0), 0.02, 0.016, wood);
-  for (let i = 0; i < 3; i++) curl(right, 0.03, 0.0118 - i * 0.0006, 0.2, 3.9, (x, z) => [x, -0.044 - i * 0.0225, -z]);
-  finger(right, [[0.03, -0.02, 0.004], [0.033, -0.016, -0.035], [0.02, -0.016, -0.066], [0.004, -0.018, -0.074]], 0.0105);
-  blob(right, 0.024, -0.05, 0.022, 0.021, 0.047, 0.033, glove); blob(right, 0.012, -0.03, 0.036, 0.026, 0.032, 0.022, glove); blob(right, 0.036, -0.045, 0.024, 0.012, 0.03, 0.022, pad);
-  finger(right, [[0.002, -0.016, 0.044], [-0.024, -0.012, 0.022], [-0.031, -0.014, -0.012], [-0.028, -0.018, -0.03]], 0.0125);
-  arm(right, v(0.024, -0.052, 0.045), v(0.17, -0.25, 0.42)); rod(0.003, 0.005, 0.045, 0, -0.032, 0.04, bark, 1.2);
-  const front = new T.Group(); front.position.z = -0.2; stick.add(front);
-  for (let i = 0; i < 4; i++) curl(front, 0.029, 0.0122 - (i === 0 || i === 3 ? 0.001 : 0), -1.7, 1.75, (x, y) => [x, y, -0.036 + i * 0.024]);
-  blob(front, -0.006, -0.033, 0.002, 0.026, 0.02, 0.05, glove); blob(front, -0.022, -0.02, 0.014, 0.015, 0.022, 0.036, glove); blob(front, -0.012, -0.046, 0.004, 0.018, 0.012, 0.034, pad);
-  finger(front, [[-0.026, -0.018, 0.03], [-0.034, 0.002, 0.01], [-0.03, 0.017, -0.018], [-0.022, 0.024, -0.036]], 0.0122);
-  arm(front, v(-0.018, -0.042, 0.03), v(-0.2, -0.36, 0.27));
-}
-const flash = new T.Mesh(new T.SphereGeometry(0.03, 10, 8), new T.MeshBasicMaterial({ color: new T.Color('#ffe08a').multiplyScalar(5) })); flash.position.set(0, 0, -0.6); flash.visible = false; stick.add(flash);
-stick.traverse(o => o.layers.set(1));
-const marks = Array.from({ length: 30 }, () => { const m = new T.Mesh(new T.SphereGeometry(0.045, 8, 6), new T.MeshBasicMaterial({ color: '#2a1a1b' })); m.visible = false; scene.add(m); return m; });
-let markN = 0;
+const hands = makeStick(cam), fx = makeEffects(scene), DUST = { yard: '#e8c99c', market: '#e2b878', harbour: '#cfdde6', canal: '#eab077', roofs: '#8b78b8', ruins: '#a3a78a' };
+
 
 /* ---------- sound ---------- */
 let ac;
@@ -164,27 +136,33 @@ function sound(kind) {
     const n = ac.createBufferSource(), b = ac.createBuffer(1, ac.sampleRate * 0.14, ac.sampleRate), d = b.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
     const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2600; n.buffer = b; g.gain.value = cfg.vol * 0.5; n.connect(f).connect(g); n.start();
+  } else if (kind === 'step') {
+    const n = ac.createBufferSource(), b = ac.createBuffer(1, ac.sampleRate * 0.09, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * Math.min(1, i / 180)) * (1 - i / d.length) ** 2.5;
+    const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420 + Math.random() * 160; n.buffer = b; n.playbackRate.value = 0.9 + Math.random() * 0.2; g.gain.value = cfg.vol * 0.42; n.connect(f).connect(g); n.start();
   } else {
     const o = ac.createOscillator(); o.type = kind === 'bad' ? 'square' : 'sine'; o.frequency.value = kind === 'bad' ? 130 : kind === 'head' ? 1320 : 880; g.gain.setValueAtTime(cfg.vol * 0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18); o.connect(g); o.start(t); o.stop(t + 0.2);
   }
 }
 
 /* ---------- movement: the true state only moves at input timestamps ---------- */
-const body = { x: 0, v: 0 }, keys = { [-1]: false, 1: false };
+const body = { x: 0, z: 0, vx: 0, vz: 0 }, keys = { [-1]: false, 1: false }, held = { fwd: false, back: false, walk: false }, ZMIN = -3, ZMAX = 2;
 let clock = 0, trace = [], log = [], peek = null, yaw = 0, pitch = 0, playing = false;
-const dir = () => (keys[1] ? 1 : 0) - (keys[-1] ? 1 : 0);
+const dir = () => (keys[1] ? 1 : 0) - (keys[-1] ? 1 : 0), ahead = () => (held.fwd ? 1 : 0) - (held.back ? 1 : 0);
+const wish = () => { const r = dir(), f = ahead(); if (!r && !f) return null; const n = Math.hypot(r, f), c = Math.cos(yaw), s = Math.sin(yaw); return { x: (r * c - f * s) / n, z: (-r * s - f * c) / n }; };   // keys follow the view
+const top = () => gun().run * (held.walk ? WALK : 1), sideways = (vx, vz) => vx * Math.cos(yaw) - vz * Math.sin(yaw), signed = (vx, vz) => (sideways(vx, vz) < 0 ? -1 : 1) * Math.hypot(vx, vz), pace = () => signed(body.vx, body.vz);
+function room(b) { const e = sc.edge; let hit = false; if (Math.abs(b.x) > e) { b.x = Math.sign(b.x) * e; b.vx = 0; hit = true; } if (b.z < ZMIN || b.z > ZMAX) { b.z = b.z < ZMIN ? ZMIN : ZMAX; b.vz = 0; } return hit; }
 const newPeek = s => ({ strafe: s, relAt: null, oppAt: null, accurateAt: null });
 function advTo(t) {
   const dt = t - clock; if (dt <= 0) return;
-  const t0 = clock, dz = DEADZONE * gun().run, fast = 0.5 * gun().run; let pt = t0, pv = body.v;
-  advance(body, dir(), dt, gun().run, accel(), (el, v) => {
-    const nt = t0 + el, a = Math.abs(pv), b = Math.abs(v);
+  const t0 = clock, dz = DEADZONE * gun().run, fast = 0.5 * gun().run; let pt = t0, pv = Math.hypot(body.vx, body.vz);
+  move(body, wish(), dt, top(), accel(), (el, vx, vz) => {
+    const nt = t0 + el, a = pv, b = Math.hypot(vx, vz), side = sideways(vx, vz), way = Math.sign(side);
     if (peek) { if (a > dz && b <= dz) peek.accurateAt = pt + (nt - pt) * (a - dz) / (a - b); else if (b > dz) peek.accurateAt = null; }
-    if (b >= fast && (!peek || peek.strafe !== Math.sign(v)) && dir() === Math.sign(v)) peek = newPeek(Math.sign(v));
-    trace.push([nt, v]); pt = nt; pv = v;
+    if (Math.abs(side) >= fast && (!peek || peek.strafe !== way) && dir() === way) peek = newPeek(way);
+    if (nt - trace[trace.length - 1][0] > 3 || b === 0) trace.push([nt, signed(vx, vz)]); pt = nt; pv = b;
   });
-  if (Math.abs(body.x) > sc.edge) { body.x = Math.sign(body.x) * sc.edge; body.v = 0; if (peek) peek.accurateAt ??= t; }
-  clock = t; trace.push([t, body.v]);
+  if (room(body) && peek) peek.accurateAt ??= t;
+  clock = t; trace.push([t, pace()]);
   while (trace.length > 2 && trace[1][0] < t - 3000) trace.shift();
   while (log.length && log[0].up && log[0].up < t - 3000) log.shift();
 }
@@ -198,14 +176,15 @@ function setKey(k, down, t) {
   }
   $(k < 0 ? 'kA' : 'kD').classList.toggle('on', down);
 }
-const CODE = { KeyA: -1, KeyD: 1 };
-addEventListener('keydown', e => { if (!playing) return; if (CODE[e.code]) { e.preventDefault(); if (!e.repeat) setKey(CODE[e.code], true, e.timeStamp); } });
-addEventListener('keyup', e => { if (CODE[e.code]) setKey(CODE[e.code], false, e.timeStamp); });
-function letGo() { const t = performance.now(); setKey(-1, false, t); setKey(1, false, t); peek = null; }
+const CODE = { KeyA: -1, KeyD: 1 }, MOVE = { KeyW: 'fwd', KeyS: 'back', ShiftLeft: 'walk', ShiftRight: 'walk' };
+function setMove(k, down, t) { if (held[k] === down) return; advTo(t); held[k] = down; const el = { fwd: 'kW', back: 'kS' }[k]; if (el) $(el).classList.toggle('on', down); }
+addEventListener('keydown', e => { if (!playing) return; if (!/^(F\d+|Escape)$/.test(e.code)) e.preventDefault(); if (e.repeat) return; if (CODE[e.code]) setKey(CODE[e.code], true, e.timeStamp); else if (MOVE[e.code]) setMove(MOVE[e.code], true, e.timeStamp); });
+addEventListener('keyup', e => { if (CODE[e.code]) setKey(CODE[e.code], false, e.timeStamp); else if (MOVE[e.code]) setMove(MOVE[e.code], false, e.timeStamp); });
+function letGo() { const t = performance.now(); setKey(-1, false, t); setKey(1, false, t); for (const k of Object.keys(held)) setMove(k, false, t); peek = null; }
 addEventListener('blur', letGo);
 addEventListener('mousemove', e => {
   if (!playing) return; const r = Math.PI / 180 * YAW * cfg.sens;
-  yaw -= e.movementX * r; pitch = Math.max(-1.5, Math.min(1.5, pitch - e.movementY * r));
+  advTo(e.timeStamp); yaw -= e.movementX * r; pitch = Math.max(-1.5, Math.min(1.5, pitch - e.movementY * r));
 });
 
 /* ---------- shooting ---------- */
@@ -214,7 +193,7 @@ let shown = 'short', sc = SCENARIOS.short, waves = 0, due = null;   // shown: th
 function layout(k) { shown = k; sc = SCENARIOS[k]; for (const [n, q] of Object.entries(sets)) q.g.visible = n === k;
   gfx.walls([...sc.walls.map(w => [...w, 3.7]), [0, -21, 40, 0.6, 5.4], [-13, -8, 0.6, 40, 4.4], [13, -8, 0.6, 40, 4.4]]); }
 const clearBots = () => bots.forEach(b => { b.up = b.g.visible = false; b.run = b.seen = null; });
-function wave(px, t) {   // place the next enemies out of the player's sight
+function wave(t) { const px = body.x, pz = body.z;   // place the next enemies out of the player's sight
   if (cfg.scene === 'mix' && waves % 3 === 0) { const l = Object.keys(SCENARIOS).filter(k => k !== shown); layout(l[Math.floor(Math.random() * l.length)]); }
   waves++; clearBots();
   if (sc.out) {
@@ -222,7 +201,8 @@ function wave(px, t) {   // place the next enemies out of the player's sight
     const b = bots[0]; b.run = { x0: x, x: x, v: 0, side, t, phase: 'out', goAt: 0, shot: false }; b.g.position.set(x, 0, z - 0.6); b.up = b.g.visible = true;
   } else {
     const taken = [];
-    for (let i = 0; i < sc.count; i++) { const p = pick(sc, px, Math.random, taken); if (!p) break; taken.push(p); bots[i].g.position.set(p.x, 0, p.z); bots[i].up = bots[i].g.visible = true; }
+    for (let i = 0; i < sc.count; i++) { const p = pick(sc, px, Math.random, taken, pz); if (!p) break; taken.push(p); bots[i].g.position.set(p.x, 0, p.z); bots[i].up = bots[i].g.visible = true; }
+    if (!bots.some(b => b.up)) due = t + 200;   // nowhere is hidden from here: look again shortly
   }
 }
 const pause = () => { const [a, b] = sc.wait || [260, 260]; return a + Math.random() * (b - a); };
@@ -242,9 +222,9 @@ function gone(b, t) {
 }
 function shoot(t) {
   if (t - lastShot < 1000 / gun().rate - 2) return;
-  advTo(t); lastShot = t; const g = gun(), f = Math.abs(body.v) / g.run;
+  advTo(t); lastShot = t; const g = gun(), f = Math.hypot(body.vx, body.vz) / g.run;
   // follow: after a good stop you may keep shooting without strafing again
-  const wild = f > DEADZONE || (cfg.must && (peek ? !countered(peek) : !follow)), live = bots.filter(b => b.up), eye = new T.Vector3(body.x, EYE, 0), look = new T.Euler(pitch, yaw, 0, 'YXZ');
+  const wild = f > DEADZONE || (cfg.must && (peek ? !countered(peek) : !follow)), live = bots.filter(b => b.up), eye = new T.Vector3(body.x, EYE, body.z), look = new T.Euler(pitch, yaw, 0, 'YXZ');
   scene.updateMatrixWorld();
   let h, got;
   for (let n = 0; n < 40; n++) {   // too fast, or no counter strafe: the bullet sprays anywhere in the running cone, and one that would hit is thrown again
@@ -256,11 +236,12 @@ function shoot(t) {
   if (wild) got = undefined;
   const hit = !!got, hs = hit && h.object === got.head;
   const seen = live.map(b => b.seen).filter(v => v != null), first = hit ? got.seen : seen.length ? Math.min(...seen) : null;
-  sound('shot'); flash.visible = true; setTimeout(() => flash.visible = false, 45); stick.position.z = -0.57;
-  if (h && !hit && !bots.some(b => b.parts.includes(h.object))) { const k = marks[markN++ % marks.length]; k.position.copy(h.point); k.visible = true; }
-  if (hit) { sound(hs ? 'head' : 'body'); got.up = got.g.visible = false; got.run = null; if (!bots.some(b => b.up)) due = t + pause(); }
+  sound('shot'); hands.fire(); const tip = hands.tip(new T.Vector3()); if (h) fx.tracer(tip, h.point);
+  if (h && !hit && !bots.some(b => b.parts.includes(h.object))) fx.impact(h.point, h.face.normal, DUST[onMap]);
+  if (hit) { sound(hs ? 'head' : 'body'); fx.kill(got.g, h.point, hs); got.up = got.g.visible = false; got.run = null; if (!bots.some(b => b.up)) due = t + pause(); }
   live.forEach(b => { if (b.run) b.run.shot = true; });
   if (peek) grade(t, hit, hs, first == null ? null : Math.max(0, t - first));
+  else if (f > DEADZONE) { sound('bad'); say('bad', 'Still moving', 'Your shot sprayed. Stop before you click.'); }
   else if (hit) say('', 'Hit, but not counted', 'You need a strafe before each shot.');
   else if (cfg.must && !follow) { sound('bad'); say('bad', 'Strafe first', 'Shots spray until you strafe and counter strafe.'); }
   else if (!shots.length) say('', 'Strafe first', 'Hold A or D until you are moving at speed, then stop and shoot.');
@@ -269,9 +250,10 @@ const say = (c, a, b) => { $('verdict').className = c; $('verdict').firstElement
 const K = s => s > 0 ? 'D' : 'A';
 function grade(t, hit, hs, saw) {
   const p = peek, S = K(p.strafe), O = K(-p.strafe), max = gun().run;
-  const r = judge({ v: body.v, max, strafe: p.strafe, relAt: p.relAt, oppAt: p.oppAt, at: t, accurateAt: p.accurateAt, held: dir(), must: cfg.must });
+  const r = judge({ v: pace(), max, strafe: p.strafe, relAt: p.relAt, oppAt: p.oppAt, at: t, accurateAt: p.accurateAt, held: dir(), must: cfg.must });
   const ms = n => `${Math.round(n)} ms`; let head, txt;
-  if (r.kind === 'early') { head = 'Too early'; txt = `Your shot sprayed. Click about ${ms(Math.max(1, timeTo(body.v, DEADZONE * max, dir())))} later.`; }
+  if (['early', 'running', 'overheld'].includes(r.kind) && ahead()) { head = 'Still moving'; txt = `Your shot sprayed because ${held.fwd ? 'W' : 'S'} was still down.`; }
+  else if (r.kind === 'early') { head = 'Too early'; txt = `Your shot sprayed. Click about ${ms(Math.max(1, timeTo(pace(), DEADZONE * max, dir())))} later.`; }
   else if (r.kind === 'running') { head = 'Still running'; txt = `Your shot sprayed because ${S} was still down. Let go and tap ${O} before you click.`; }
   else if (r.kind === 'overheld') { head = 'Held too long'; txt = `${O} was down so long that you started running the other way, so your shot sprayed. Make it a shorter tap.`; }
   else if (r.kind === 'nocounter') { head = 'No counter strafe'; txt = r.gap == null ? `You only let go of ${S}, so your shot sprayed. Tap ${O} as you let go.` : `${O} came ${ms(r.gap)} after you let go, too late to stop you, so your shot sprayed.`; }
@@ -308,7 +290,7 @@ function chart(at, r, max, saw) {
   x.fillStyle = r.ok ? '#7fe0d4' : '#ff5c68'; x.fillRect(X(at) - 1.5, 0, 3, H); x.restore();
   x.fillStyle = '#fff'; x.font = `700 ${rem * 1.1}px Saira`; x.textBaseline = 'middle'; ['A', 'D'].forEach((k, i) => x.fillText(k, 2, base + rem * 0.35 + row / 2 + i * (row + rem * 0.35)));
   const f = v => v == null ? 'None' : `${Math.round(v)} ms`;
-  $('nums').replaceChildren(...[['Key swap gap', f(r.gap)], ['Let go to shot', f(r.delay)], ['Saw them to shot', f(saw)], ['Speed at shot', `${Math.round(Math.abs(body.v) / max * 100)}%`]].map(([a, b]) => { const d = document.createElement('div'), t = document.createElement('dt'), v = document.createElement('dd'); t.textContent = a; v.textContent = b; d.append(t, v); return d; }));
+  $('nums').replaceChildren(...[['Key swap gap', f(r.gap)], ['Let go to shot', f(r.delay)], ['Saw them to shot', f(saw)], ['Speed at shot', `${Math.round(Math.abs(pace()) / max * 100)}%`]].map(([a, b]) => { const d = document.createElement('div'), t = document.createElement('dt'), v = document.createElement('dd'); t.textContent = a; v.textContent = b; d.append(t, v); return d; }));
 }
 
 /* ---------- menu and flow ---------- */
@@ -341,10 +323,10 @@ async function start(m) {
   if (!document.pointerLockElement) { $('msg').textContent = 'The mouse was not ready. Wait a second and try again.'; locking = false; return; }
   locking = false; if (!document.pointerLockElement) return;
   const resume = m === 'practice' && canResume();
-  mode = m; played = cfg.scene; if (!resume) { shots = []; body.x = 0; yaw = pitch = 0; marks.forEach(k => k.visible = false); $('nums').replaceChildren(); $('chart').width = $('chart').width; }
+  mode = m; played = cfg.scene; if (!resume) { shots = []; body.x = body.z = 0; yaw = pitch = 0; fx.clear(); $('nums').replaceChildren(); $('chart').width = $('chart').width; }
   if (cfg.map === 'random' && !resume) dress(pickMap());
-  body.v = 0; clock = performance.now(); trace = [[clock, 0]]; log = []; peek = null; lastShot = clock; due = null; waves = 0; follow = false;
-  if (cfg.scene !== 'mix') layout(cfg.scene); wave(body.x, clock); tally(); say('', '', resume ? '' : cfg.scene === 'mix' ? MIX.about : sc.about);
+  body.vx = body.vz = 0; clock = performance.now(); trace = [[clock, 0]]; log = []; peek = null; lastShot = clock; due = null; waves = 0; follow = false;
+  if (cfg.scene !== 'mix') layout(cfg.scene); wave(clock); tally(); say('', '', resume ? '' : cfg.scene === 'mix' ? MIX.about : sc.about);
   document.activeElement?.blur(); document.body.classList.add('play'); playing = true; $('result').hidden = true; size();
 }
 function stop() {
@@ -405,23 +387,27 @@ let slow = 0, last = 0, still = '', probe = cfg.frame ? null : [];
 function quality(h) { hq = h; gfx.set(h); $('gfxNote').textContent = cfg.gfx === 'auto' ? h || probe ? 'Using full graphics.' : 'Using fast graphics, because full graphics ran slowly here.' : ''; }
 showCfg(); showScenes(); $('gfx').value = cfg.gfx; quality(cfg.gfx !== 'low' && !probe); show('title'); addEventListener('resize', size);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-function frame() {
-  const now = performance.now(), s = { x: body.x, v: body.v }, dt = now - last; last = now;
+let shownV = 0, fpsAt = 0, fpsN = 0, stride = 0;
+function frame(now) {   // the display's own frame time keeps strafing even
+  const s = { ...body }, dt = now - last; last = now;
   if (probe) { if (now > 1500) probe.push(dt); if (now > 2700 && probe.length > 20) { cfg.frame = probe.sort((a, b) => a - b)[probe.length >> 1]; save(); probe = null; quality(cfg.gfx !== 'low'); } else if (now > 4000) { probe = null; quality(cfg.gfx !== 'low'); } }   // first run: how fast can this screen go?
-  if (cfg.gfx === 'auto' && hq && !probe && document.hasFocus() && now > 5000 && dt < 2000) { const ok = Math.max(9.5, Math.min(22, (cfg.frame || 16.7) * 1.5)); slow = Math.max(0, slow + (dt > ok ? Math.min(dt, 300) : -1.5 * dt)); if (slow > 1800) quality(false); }   // full graphics must keep up
+  if (cfg.gfx === 'auto' && hq && !probe && document.hasFocus() && now > 5000 && dt < 2000) { const ok = Math.max(8, Math.min(20.5, (cfg.frame || 16.7) * 1.25)); slow = Math.max(0, slow + (dt > ok ? Math.min(dt, 300) : -2 * dt)); if (slow > 1200) quality(false); }   // full graphics must keep up
   if (playing) {
-    advance(s, dir(), Math.max(0, now - clock), gun().run, accel());
-    if (due != null && now >= due) { due = null; wave(s.x, now); }
-    for (const b of bots) if (b.up) { if (b.run) moveBot(b, now); if (b.up && b.seen == null && headShows(sc, s.x, b.g.position.x, b.g.position.z)) b.seen = now; }
+    move(s, wish(), Math.max(0, now - clock), top(), accel()); room(s); s.v = Math.hypot(s.vx, s.vz); shownV = signed(s.vx, s.vz);
+    stride = s.v > gun().run * (WALK + 0.05) ? stride + s.v * dt / 1000 : 0; if (stride > 1.75) { stride -= 1.75; sound('step'); }
+    if (due != null && now >= due) { due = null; wave(now); }
+    for (const b of bots) if (b.up) { if (b.run) moveBot(b, now); if (b.up && b.seen == null && headShows(sc, s.x, b.g.position.x, b.g.position.z, s.z)) b.seen = now; }
     const f = Math.abs(s.v) / gun().run, fast = f > DEADZONE;
     $('mps').textContent = Math.abs(s.v).toFixed(1); $('fill').style.transform = `scaleX(${f})`; $('speed').classList.toggle('fast', fast); $('state').textContent = fast ? 'Too fast to shoot' : 'Accurate';
-    cam.position.set(Math.max(-sc.edge, Math.min(sc.edge, s.x)), EYE, 0); cam.rotation.set(pitch, yaw, 0);
+    cam.position.set(s.x, EYE, s.z); cam.rotation.set(pitch, yaw, 0);
   } else { const t = calm ? 0 : now / 1000; cam.position.set(2.6 * Math.sin(t * 0.16) + 0.6, 1.75 + 0.05 * Math.sin(t * 0.5), 0.4); cam.rotation.set(0.05, -0.1 * Math.sin(t * 0.16 + 0.5), 0); }
-  stick.visible = playing; stick.position.z += (-0.62 - stick.position.z) * 0.25;
-  if (snow.visible) { const p = snow.geometry.attributes.position, d = Math.min(0.1, dt / 1000); for (let i = 0; i < p.count; i++) { let y = p.getY(i) - d * (0.55 + (i % 5) * 0.09); if (y < 0) y += 8; p.setY(i, y); } p.needsUpdate = true; }
-  const key = onMap + shown + hq + bots.map(b => b.g.visible ? [...b.g.position, b.g.rotation.x, b.g.rotation.y, b.g.rotation.z].join() : '').join('|'); if (key !== still) { still = key; renderer.shadowMap.needsUpdate = true; }   // shadows are only redrawn when something moved
+  hands.root.visible = playing; hands.light.visible = hq; hands.update(dt, playing ? sideways(s.vx, s.vz) : 0, yaw, pitch, playing ? s.v : 0); fx.update(dt);
+  for (const b of bots) if (b.up) { b.g.rotation.y = Math.round(Math.atan2(cam.position.x - b.g.position.x, cam.position.z - b.g.position.z) * 16) / 16; b.pose(now / 1000, b.run ? b.run.v : 0); }
+  { const p = snow.geometry.attributes.position, d = Math.min(0.1, dt / 1000), w = drift > 0.5 ? 0.1 : 0.22; for (let i = 0; i < snow.geometry.drawRange.count; i++) { let y = p.getY(i) - d * drift * (0.8 + (i % 5) * 0.13); if (y < 0) y += 8; else if (y > 8) y -= 8; p.setY(i, y); p.setX(i, p.getX(i) + d * w * Math.sin(now / 1900 + i)); } p.needsUpdate = true; }
+  const key = (fx.falling() ? now : '') + onMap + shown + hq + bots.map(b => b.g.visible ? [...b.g.position, b.g.rotation.x, b.g.rotation.y, b.g.rotation.z].join() : '').join('|'); if (key !== still) { still = key; renderer.shadowMap.needsUpdate = true; }   // shadows are only redrawn when something moved
+  if (++fpsN && now - fpsAt > 500) { $('fps').textContent = `${Math.round(fpsN * 1000 / (now - fpsAt))} fps`; fpsAt = now; fpsN = 0; }
   gfx.render(now / 1000); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame); tr?.ready();
 
-globalThis.__cst = () => ({ x: cam.position.x, yaw, pitch, scene: shown, map: onMap, hq, screen, calls: gfx.calls(), tris: renderer.info.render.triangles, bots: bots.filter(b => b.up).map(b => ({ x: b.g.position.x, z: b.g.position.z, seen: b.seen != null })) });   // read-only, for the automated check
+globalThis.__cst = () => ({ x: cam.position.x, z: cam.position.z, v: shownV, yaw, pitch, scene: shown, map: onMap, hq, screen, calls: gfx.calls(), tris: renderer.info.render.triangles, bots: bots.filter(b => b.up).map(b => ({ x: b.g.position.x, z: b.g.position.z, seen: b.seen != null })) });   // read-only, for the automated check

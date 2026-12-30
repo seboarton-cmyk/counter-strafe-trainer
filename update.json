@@ -1,7 +1,15 @@
 {
-  "version": "1.5.0",
+  "version": "1.6.0",
   "shell": 1,
   "files": {
+    "actors.js": {
+      "sha256": "d2623e75da5163c08ad9ae489f1b37177c0e60cdc285a7a26e5659624e62dbff",
+      "size": 17980
+    },
+    "bake.js": {
+      "sha256": "918d13a4942fa0caa5b3348dce0e4c9fcdbbe069914c7b6f25984a1987af525f",
+      "size": 1318
+    },
     "fonts/BARLOW-LICENSE.txt": {
       "sha256": "186d750eb496a4c17a76385f82be6aea2ac1cf2de074a811d63786cf374ea73f",
       "size": 4377
@@ -27,20 +35,20 @@
       "size": 18328
     },
     "game.js": {
-      "sha256": "4acc7a7053ef2ee0a985fa76cd3385e295b8332f3a535251ccb776735ff383c7",
-      "size": 37936
+      "sha256": "84d5b0f31718f5ebfc74342a6712ac8723bfb500d195fccbcfe934fedba2f7d6",
+      "size": 37364
     },
     "graphics.js": {
-      "sha256": "8d270918370ce1a98c479b961545123410bbcdb3a6dd4c988b4af97e295d4515",
-      "size": 10569
+      "sha256": "eaf18ac3140d1e0f3f0f7bdcb5316ddc790fe9989302fd3537b8cdae29eaa095",
+      "size": 12609
     },
     "icon.png": {
       "sha256": "ed4c942da2bf91fc57380b7119ba1cf9013e901112246963af949f92b0ee00c6",
       "size": 16840
     },
     "index.html": {
-      "sha256": "ecd47a34f3b8557e4106ae9bfd7bcb497617f95e53a9d79e8de11e4f75814af0",
-      "size": 5432
+      "sha256": "be76828681d82ccac635453a50ad8a3dd9903cf861fb638394a0b0caf762936b",
+      "size": 5599
     },
     "lib/CopyShader.js": {
       "sha256": "a33057d5ac91c43304c186ac0e8816e62bb2ed471d3a00ff3018dfd5c0389718",
@@ -75,23 +83,23 @@
       "size": 675006
     },
     "maps.js": {
-      "sha256": "629eef1f73063e41117ac5e1ff3e9b8a57fa8864b78095d25a27d9c186bdd779",
-      "size": 21771
+      "sha256": "2194d1dd6884939e94ea27c39a4e7a7c8e9de288779213bfaf04d1b5ec499e0b",
+      "size": 30351
     },
     "model.js": {
-      "sha256": "ac5472e4ceb193a38483a3e592f078d60ba146321c638d334cc20bdfefd982fb",
-      "size": 3357
+      "sha256": "d2eb58b1016cfb74672f492eb7407a87be0dff3ffaff79f21002c13ae365f4cb",
+      "size": 5177
     },
     "scenarios.js": {
-      "sha256": "903d8aac56e82246e557c653f43f6b3e7302694016fb93e22d0091574d6e0eda",
-      "size": 3944
+      "sha256": "fb5fa509b01b02d35b707e6fb8fb001cd3553a5a46c31544339810a6644645bf",
+      "size": 4024
     },
     "style.css": {
-      "sha256": "2742e128a1b199ef95179c9aaf8d0f2324cd90cc951bf209449087d440412537",
-      "size": 9393
+      "sha256": "de8437526ef26aafb721b8c2ceeccad15dca766a4e3dbb7ad5c726c47ef631df",
+      "size": 9565
     },
     "version.json": {
-      "sha256": "c5c9fe01b4c1d3113ee9d39913af59606eac8dfe7c1b86b13114717bc5d8ea8b",
+      "sha256": "9c9755a8b5ac5a390946d8431ec688969b1101443fd68f74168864c2c42ab41b",
       "size": 23
     }
   }
