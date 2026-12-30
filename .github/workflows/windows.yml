@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [windows-test]
+concurrency: { group: windows-test, cancel-in-progress: true }
 permissions:
   contents: read
 jobs:

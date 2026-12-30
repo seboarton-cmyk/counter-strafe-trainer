@@ -4,10 +4,10 @@ import { SCENARIOS, MIX, pick, headShows } from './scenarios.js';
 const $ = i => document.getElementById(i);
 
 /* ---------- settings ---------- */
-const GUNS = {   // run speed m/s, shots per second, first-shot spread in degrees, added spread walking / running
-  phantom: { run: 5.4, rate: 11, spread: 0.2, walk: 3, sprint: 6 },
-  vandal: { run: 5.4, rate: 9.75, spread: 0.25, walk: 3, sprint: 6 },
-  classic: { run: 5.73, rate: 6.75, spread: 0.4, walk: 1.1, sprint: 2.3 },
+const GUNS = {   // run speed m/s, shots per second, first-shot spread in degrees, added spread while moving too fast
+  phantom: { run: 5.4, rate: 11, spread: 0.2, sprint: 6 },
+  vandal: { run: 5.4, rate: 9.75, spread: 0.25, sprint: 6 },
+  classic: { run: 5.73, rate: 6.75, spread: 0.4, sprint: 2.3 },
 };
 const YAW = 0.07;                      // Valorant: degrees per mouse count at sensitivity 1
 const DEF = { gun: 'phantom', sens: 0.4, vol: 0.5, build: 264, scene: 'short', bests: {}, cross: 'white', size: 6, dot: false };
@@ -181,16 +181,20 @@ function gone(b, t) {
 function shoot(t) {
   if (t - lastShot < 1000 / gun().rate - 2) return;
   advTo(t); lastShot = t; const g = gun(), f = Math.abs(body.v) / g.run;
-  let sp = g.spread; if (f > DEADZONE) sp += f < 0.61 ? g.walk * (f - DEADZONE) / (0.61 - DEADZONE) : g.walk + (g.sprint - g.walk) * (f - 0.61) / 0.39;
-  const a = Math.random() * 7, m = Math.sqrt(Math.random()) * sp * Math.PI / 180;
-  const d = new T.Vector3(Math.cos(a) * Math.tan(m), Math.sin(a) * Math.tan(m), -1).applyEuler(new T.Euler(pitch, yaw, 0, 'YXZ')).normalize();
-  ray.set(new T.Vector3(body.x, EYE, 0), d);
+  const wild = f > DEADZONE, live = bots.filter(b => b.up), eye = new T.Vector3(body.x, EYE, 0), look = new T.Euler(pitch, yaw, 0, 'YXZ');
   scene.updateMatrixWorld();
-  const live = bots.filter(b => b.up), h = ray.intersectObjects([...solid, ...sets[shown].hit, ...live.flatMap(b => b.parts)], false)[0];
-  const got = h && live.find(b => b.parts.includes(h.object)), hit = !!got, hs = hit && h.object === got.head;
+  let h, got;
+  for (let n = 0; n < 40; n++) {   // too fast: the bullet sprays anywhere in the running cone, and one that would hit is thrown again
+    const a = Math.random() * Math.PI * 2, m = Math.sqrt(Math.random()) * (g.spread + (wild ? g.sprint : 0)) * Math.PI / 180;
+    ray.set(eye, new T.Vector3(Math.cos(a) * Math.tan(m), Math.sin(a) * Math.tan(m), -1).applyEuler(look).normalize());
+    h = ray.intersectObjects([...solid, ...sets[shown].hit, ...live.flatMap(b => b.parts)], false)[0];
+    got = h && live.find(b => b.parts.includes(h.object)); if (!wild || !got) break;
+  }
+  if (wild) got = undefined;
+  const hit = !!got, hs = hit && h.object === got.head;
   const seen = live.map(b => b.seen).filter(v => v != null), first = hit ? got.seen : seen.length ? Math.min(...seen) : null;
   sound('shot'); flash.visible = true; setTimeout(() => flash.visible = false, 45); stick.position.z = -0.57;
-  if (h && !hit) { const k = marks[markN++ % marks.length]; k.position.copy(h.point); k.visible = true; }
+  if (h && !hit && !bots.some(b => b.parts.includes(h.object))) { const k = marks[markN++ % marks.length]; k.position.copy(h.point); k.visible = true; }
   if (hit) { sound(hs ? 'head' : 'body'); got.up = got.g.visible = false; got.run = null; if (!bots.some(b => b.up)) due = t + pause(); }
   live.forEach(b => { if (b.run) b.run.shot = true; });
   if (peek) grade(t, hit, hs, first == null ? null : Math.max(0, t - first));
@@ -203,9 +207,9 @@ function grade(t, hit, hs, saw) {
   const p = peek, S = K(p.strafe), O = K(-p.strafe), max = gun().run;
   const r = judge({ v: body.v, max, strafe: p.strafe, relAt: p.relAt, oppAt: p.oppAt, at: t, accurateAt: p.accurateAt, held: dir() });
   const ms = n => `${Math.round(n)} ms`; let head, txt;
-  if (r.kind === 'early') { head = 'Too early'; txt = `Click about ${ms(Math.max(1, timeTo(body.v, DEADZONE * max, dir())))} later.`; }
-  else if (r.kind === 'running') { head = 'Still running'; txt = `${S} was still down. Let go and tap ${O} before you click.`; }
-  else if (r.kind === 'overheld') { head = 'Held too long'; txt = `${O} was down so long that you started running the other way. Make it a shorter tap.`; }
+  if (r.kind === 'early') { head = 'Too early'; txt = `Your shot sprayed. Click about ${ms(Math.max(1, timeTo(body.v, DEADZONE * max, dir())))} later.`; }
+  else if (r.kind === 'running') { head = 'Still running'; txt = `Your shot sprayed because ${S} was still down. Let go and tap ${O} before you click.`; }
+  else if (r.kind === 'overheld') { head = 'Held too long'; txt = `${O} was down so long that you started running the other way, so your shot sprayed. Make it a shorter tap.`; }
   else {
     head = r.kind === 'slow' ? hit ? 'Hit, but slow' : 'Stopped, but slow' : hit ? hs ? 'Clean, headshot' : 'Clean hit' : 'Clean stop, missed aim';
     txt = r.late != null ? `You were accurate ${ms(r.late)} before you clicked. ` : '';

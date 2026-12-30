@@ -39,6 +39,7 @@ async function play(label) {
   for (const [n, a, b, tap, s, want] of [['clean stop to the right', D, AK, 70, 130, /^(Clean|Hit|Stopped)/], ['clean stop to the left', AK, D, 70, 130, /^(Clean|Hit|Stopped)/], ['early click', D, AK, 70, 40, /^Too early/], ['second key held', AK, D, 400, 300, /^Held too long/]]) {
     const sent = input(strafe(a, b, tap, s)); await w(400); const r = await read(), T = (k, c) => Number(sent.find(e => e[0] === k && (c == null || e[1] == c))[2]);
     const real = T('press') - T('up', a), got = ms(r.n, 'Let go to shot'); check(`${label}: ${n}`, want.test(r.v), r.v); check(`${label}: timing of ${n}`, Math.abs(real - got) <= 4, `sent ${real.toFixed(1)} ms, app read ${got} ms`);
+    if (/early|held/.test(n) && !label.includes('1.1')) check(`${label}: a moving shot sprays`, /sprayed/.test(r.v));
     if (n === 'clean stop to the left') shot(`${label}-playing`); await w(500);
   }
   input([[0, 'down', ESC], [60, 'up', ESC]]); await w(900); check(`${label}: Esc opens the menu`, await p.evaluate(() => !document.body.classList.contains('play'))); shot(`${label}-menu`);
