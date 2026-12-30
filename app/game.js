@@ -3,7 +3,7 @@ import { advance, timeTo, judge, countered, DEADZONE, move, WALK } from './model
 import { MAPS, RANDOM, TILE, scenery, reseed } from './maps.js';
 import { makeSky, makeFloorMirror, makePipeline, displace, sunView } from './graphics.js';
 import { bake } from './bake.js';
-import { makeFigure, makeStick, makeEffects } from './actors.js';
+import { makeFigure, makeRifle, makeEffects } from './actors.js';
 import { summary, plot, tiles, mean, WHY } from './stats.js';
 import { SCENARIOS, MIX, pick, headShows } from './scenarios.js';
 const $ = i => document.getElementById(i);
@@ -54,7 +54,7 @@ document.querySelector('form').addEventListener('submit', e => e.preventDefault(
 const renderer = new T.WebGLRenderer({ canvas: $('scene'), antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.shadowMap.autoUpdate = false;
 const scene = new T.Scene(); scene.fog = new T.Fog('#e9d8bd', 22, 70);
-const cam = new T.PerspectiveCamera(70.53, 16 / 9, 0.05, 260); cam.rotation.order = 'YXZ'; cam.layers.enable(1); scene.add(cam);   // layer 1: the stick, left out of reflections
+const cam = new T.PerspectiveCamera(70.53, 16 / 9, 0.05, 260); cam.rotation.order = 'YXZ'; cam.layers.enable(1); scene.add(cam);   // layer 1: the rifle, left out of reflections
 const hemi = new T.HemisphereLight('#dff3ff', '#b98a5e', 1), sun = new T.DirectionalLight('#fff0d2', 2.6); sun.target.position.set(0, 0, -9);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.045; sun.shadow.radius = 5;
 Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 17, bottom: -17, far: 60 }); scene.add(hemi, sun, sun.target);
@@ -128,7 +128,7 @@ function makeBot() {   // the hit areas: plain invisible shapes inside the figur
 }
 const bots = [makeBot(), makeBot()];
 
-const hands = makeStick(cam), fx = makeEffects(scene), DUST = { yard: '#e8c99c', market: '#e2b878', harbour: '#cfdde6', canal: '#eab077', roofs: '#8b78b8', ruins: '#a3a78a' };
+const hands = makeRifle(cam), fx = makeEffects(scene), DUST = { yard: '#e8c99c', market: '#e2b878', harbour: '#cfdde6', canal: '#eab077', roofs: '#8b78b8', ruins: '#a3a78a' };
 
 
 /* ---------- sound ---------- */
@@ -137,9 +137,11 @@ function sound(kind) {
   if (!cfg.vol) return;
   ac ||= new AudioContext(); const t = ac.currentTime, g = ac.createGain(); g.connect(ac.destination);
   if (kind === 'shot') {
-    const n = ac.createBufferSource(), b = ac.createBuffer(1, ac.sampleRate * 0.14, ac.sampleRate), d = b.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
-    const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2600; n.buffer = b; g.gain.value = cfg.vol * 0.5; n.connect(f).connect(g); n.start();
+    // a rifle: sharp crack, low thump, a short tail off the walls, then the bolt closing
+    const noise = (len, pow) => { const n = ac.createBufferSource(), b = ac.createBuffer(1, ac.sampleRate * len, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** pow; n.buffer = b; return n; };
+    const part = (n, type, hz, v, at = 0) => { const f = ac.createBiquadFilter(), q = ac.createGain(); f.type = type; f.frequency.value = hz * (0.95 + Math.random() * 0.1); q.gain.value = v; n.connect(f).connect(q).connect(g); n.start(t + at); };
+    g.gain.value = cfg.vol * 0.55; part(noise(0.09, 5), 'highpass', 1300, 0.55); part(noise(0.2, 4), 'lowpass', 1500, 1); part(noise(0.5, 5), 'lowpass', 620, 0.32, 0.02); part(noise(0.02, 3), 'bandpass', 3400, 0.3, 0.075);
+    const o = ac.createOscillator(), q = ac.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12); q.gain.setValueAtTime(0.9, t); q.gain.exponentialRampToValueAtTime(0.001, t + 0.16); o.connect(q).connect(g); o.start(t); o.stop(t + 0.18);
   } else if (kind === 'step') {
     const n = ac.createBufferSource(), b = ac.createBuffer(1, ac.sampleRate * 0.09, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * Math.min(1, i / 180)) * (1 - i / d.length) ** 2.5;
     const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420 + Math.random() * 160; n.buffer = b; n.playbackRate.value = 0.9 + Math.random() * 0.2; g.gain.value = cfg.vol * 0.42; n.connect(f).connect(g); n.start();
@@ -395,7 +397,7 @@ if (tr) {
     const r = await tr.check();
     if (r.state === 'ready') set('install', `Update to ${r.version}`, '', true);
     else if (r.state === 'installer') set('download', `Get version ${r.version}`, 'This one needs the new installer.', true);
-    else set('check', 'Check for updates', quiet ? '' : r.state === 'latest' ? 'You have the newest version.' : "Couldn't check for updates.");
+    else set('check', 'Check for updates', quiet ? '' : r.state === 'latest' ? 'You have the newest version. A brand new one can take 5 minutes to reach you.' : "Couldn't check for updates.");
   };
   b.onclick = async () => {
     if (act === 'check') return check(false);
@@ -403,6 +405,9 @@ if (tr) {
     b.disabled = true; m.textContent = 'Updating...';
     if (!await tr.install()) set('check', 'Check for updates', 'The update did not finish. Try again in a few minutes.');
   };
+  // keep looking while the menu is open, so a new version shows up without closing the app
+  let looked = Date.now(); const again = () => { if (playing || act !== 'check' || b.disabled || Date.now() - looked < 60e3) return; looked = Date.now(); check(true); };
+  setInterval(() => { if (Date.now() - looked > 170e3) again(); }, 10e3); addEventListener('focus', again);
   tr.version().then(v => { $('ver').textContent = `Version ${v}`; }); check(true);
 } else $('update').hidden = true;
 

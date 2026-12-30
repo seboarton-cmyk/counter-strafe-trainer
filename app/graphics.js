@@ -33,10 +33,11 @@ export function makeFloorMirror() {
     name: 'FloorMirror', uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, strength: { value: 0.3 }, blur: { value: 1 }, puddles: { value: 0 }, joint: { value: 0.5 } },
     vertexShader: 'uniform mat4 textureMatrix;varying vec4 u;varying vec3 w;void main(){u=textureMatrix*vec4(position,1.);vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
     fragmentShader: `uniform sampler2D tDiffuse;uniform float strength,blur,puddles,joint;varying vec4 u;varying vec3 w;${NOISE}
+vec3 see(vec2 q){vec3 c=texture2D(tDiffuse,q).rgb;return dot(c,vec3(1.))<1e3?c:vec3(.4);}
 void main(){vec3 v=normalize(cameraPosition-w);float f=.12+.88*pow(1.-clamp(v.y,0.,1.),3.);vec2 q=u.xy/u.w;
  float n=fbm(vec3(w.xz*1.6,0.));q+=(vec2(n,fbm(vec3(w.zx*1.6,4.)))-.5)*.012*blur;
- float s=.0035*blur;vec3 c=texture2D(tDiffuse,q).rgb*.24;
- for(int i=0;i<4;i++){float a=float(i)*1.5708+.6;c+=texture2D(tDiffuse,q+vec2(cos(a),sin(a)*1.8)*s).rgb*.12+texture2D(tDiffuse,q+vec2(cos(a+.8),sin(a+.8)*1.8)*s*2.2).rgb*.07;}
+ float s=.0035*blur;vec3 c=see(q)*.24;
+ for(int i=0;i<4;i++){float a=float(i)*1.5708+.6;c+=see(q+vec2(cos(a),sin(a)*1.8)*s)*.12+see(q+vec2(cos(a+.8),sin(a+.8)*1.8)*s*2.2)*.07;}
  vec2 t=abs(fract(w.xz/joint)-.5);float line=smoothstep(.5,.485,max(t.x,t.y));
  float wet=mix(1.,smoothstep(.46,.62,fbm(vec3(w.xz*.42,9.))),puddles);
  gl_FragColor=vec4(c,clamp(f*strength*wet*mix(.35,1.,line)*mix(.75,1.1,n),0.,.9));
@@ -62,7 +63,8 @@ const PARS = `uniform float dDepth,dRelief,gAmount,gGrime,gLampK;uniform vec3 dS
 `;
 // wear: blotches, speckle, streaks running down walls, dirt where walls meet the ground, and light from nearby lamps
 const WEAR = `
- vec3 gN=normalize(cross(dFdx(dW),dFdy(dW)));float gUp=abs(gN.y);vec2 gUv=gUp>.6?dW.xz:vec2(dW.x+dW.z,dW.y);
+ vec3 gN=cross(dFdx(dW),dFdy(dW));gN/=max(length(gN),1e-9);   // tiny triangles can have no slope at all
+ float gUp=abs(gN.y);vec2 gUv=gUp>.6?dW.xz:vec2(dW.x+dW.z,dW.y);
  vec3 gA=texture2D(gTex,gUv*.09).rgb,gB=texture2D(gTex,gUv*.83).rgb;float gS=texture2D(gTex,vec2(gUv.x*.21,gUv.y*.1)).b;
  float gM=1.+gAmount*((gA.r-.5)*.62+(gB.r-.5)*.26+(gB.g-.5)*.3);
  if(gUp<.6){gM*=1.-gGrime*(.42*smoothstep(1.,0.,dW.y+(gB.r-.5)*.9)+.34*smoothstep(.52,.78,gS)*smoothstep(5.2,1.8,dW.y));}
@@ -70,6 +72,7 @@ const WEAR = `
  diffuseColor.rgb*=gM;`;
 const LAMP = `
  for(int i=0;i<${LAMPS};i++){vec3 q=gLampP[i]-dW;float d=dot(q,q);if(d<90.){vec3 n=dot(gN,cameraPosition-dW)<0.?-gN:gN;totalEmissiveRadiance+=diffuseColor.rgb*gLampC[i]*gLampK*max(dot(n,q)/sqrt(d)*.75+.25,0.)/(.35+d)*smoothstep(90.,30.,d);}}`;
+const SAFE = '\n if(!(dot(gl_FragColor.rgb,vec3(1.))<1e4))gl_FragColor.rgb=diffuseColor.rgb*.5;';   // never let one broken pixel reach the glow
 const VERT = s => { s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 dW;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n{vec4 g=vec4(transformed,1.);\n#ifdef USE_INSTANCING\ng=instanceMatrix*g;\n#endif\ndW=(modelMatrix*g).xyz;}'); };
 const common = (amount, grime) => ({ dSun: sunView, dRelief: relief, gTex: grainTex, gLampP: lampP, gLampC: lampC, gLampK: lampK, gAmount: { value: amount }, gGrime: { value: grime } });
 const FINE = '\n roughnessFactor=clamp(roughnessFactor+(gB.g-.5)*.22*gAmount+(gA.r-.5)*.2*gAmount,.42,1.);';
@@ -77,7 +80,7 @@ const FINE = '\n roughnessFactor=clamp(roughnessFactor+(gB.g-.5)*.22*gAmount+(gA
 export function weather(m, amount = 0.7, grime = 0.4) {
   const uni = common(amount, grime);
   m.onBeforeCompile = s => { Object.assign(s.uniforms, uni, { dDepth: { value: 0 } }); VERT(s); s.fragmentShader = s.fragmentShader.replace('void main() {', PARS + 'void main() {').replace('#include <map_fragment>', '#include <map_fragment>' + WEAR).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + FINE)
-    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n {float h=(texture2D(gTex,gUv*1.7).g*.6+gB.r)*.012*gAmount;vec3 a=dFdx(-vViewPosition),b=dFdy(-vViewPosition),r1=cross(b,normal),r2=cross(normal,a);float e=dot(a,r1);normal=normalize(abs(e)*normal-sign(e)*(dFdx(h)*r1+dFdy(h)*r2)*smoothstep(16.,5.,length(vViewPosition)));}').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + LAMP); };
+    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n {float h=(texture2D(gTex,gUv*1.7).g*.6+gB.r)*.012*gAmount;vec3 a=dFdx(-vViewPosition),b=dFdy(-vViewPosition),r1=cross(b,normal),r2=cross(normal,a);float e=dot(a,r1);if(abs(e)>1e-10)normal=normalize(abs(e)*normal-sign(e)*(dFdx(h)*r1+dFdy(h)*r2)*smoothstep(16.,5.,length(vViewPosition)));}').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + LAMP).replace('#include <opaque_fragment>', '#include <opaque_fragment>' + SAFE); };
   m.customProgramCacheKey = () => 'worn'; return m;
 }
 // Displacement: each pixel is traced into the surface's height map, so joints sink in, edges hide what is behind them and the sun
@@ -94,7 +97,7 @@ export function displace(m, depth, tile) {
   float q=(h-z),w=(ph-pz),k=clamp(q/(q-w-1e-5),0.,1.);if(z>0.){dUv-=st*k;z=mix(z,pz,k);}
   vec3 S=normalize((viewMatrix*vec4(dSun,0.)).xyz),l=vec3(dot(S,t),dot(S,u),dot(S,N));if(l.z>.02&&z>.03){vec2 ls=l.xy/max(l.z,.25)*dep*z/7.;float o=0.;for(int i=1;i<7;i++){float f=float(i)/7.;o=max(o,z*(1.-f)-(1.-textureGrad(roughnessMap,dUv+ls*float(i),dGx,dGy).r));}dShade=1.-clamp(o*2.2,0.,.6)*fade;}
   dShade*=1.-.28*z*fade;}`)
-      .replace('#include <map_fragment>', chunk('map_fragment') + '\n diffuseColor.rgb*=dShade;' + WEAR).replace('#include <roughnessmap_fragment>', chunk('roughnessmap_fragment') + FINE).replace('#include <normal_fragment_maps>', chunk('normal_fragment_maps')).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + LAMP);
+      .replace('#include <map_fragment>', chunk('map_fragment') + '\n diffuseColor.rgb*=dShade;' + WEAR).replace('#include <roughnessmap_fragment>', chunk('roughnessmap_fragment') + FINE).replace('#include <normal_fragment_maps>', chunk('normal_fragment_maps')).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + LAMP).replace('#include <opaque_fragment>', '#include <opaque_fragment>' + SAFE);
   };
   m.customProgramCacheKey = () => 'displaced';
 }
@@ -171,7 +174,7 @@ void main(){vec3 h=texture2D(a,vUv).rgb;if(useB>.5){vec4 q=texture2D(b,vUv);h=mi
     lamps(list, k) { for (let i = 0; i < LAMPS; i++) { const q = list[i]; lampP.value[i].set(...(q ? q.p : [0, -99, 0])); lampC.value[i].set(q ? q.c : '#000000'); } lampK.value = k; fogMat.uniforms.glow.value = 0.011 * k; },
     style(d, f) { dof = d; grade.uniforms.film.value = f ? 1 : 0; },
     // near blur starts / ends, far blur starts / ends, in metres. In play everything an enemy can stand in stays sharp.
-    focus(play) { lensMat.uniforms.foc.value.set(...(play ? [0.3, 0.62, 26, 70] : [1.2, 3.6, 15, 40])); lensMat.uniforms.wide.value = play ? 0.0032 : 0.0052; },
+    focus(play) { lensMat.uniforms.foc.value.set(...(play ? [0.12, 0.3, 26, 70] : [1.2, 3.6, 15, 40])); lensMat.uniforms.wide.value = play ? 0.0032 : 0.0052; },
     walls(list) { const f = fogMat.uniforms; f.count.value = Math.min(BOXES, list.length); list.slice(0, BOXES).forEach(([x, z, w, d, h], i) => { f.lo.value[i].set(x - w / 2, 0, z - d / 2); f.hi.value[i].set(x + w / 2, h, z + d / 2); }); },
     render(time) {
       calls = renderer.info.render.calls; renderer.info.reset();

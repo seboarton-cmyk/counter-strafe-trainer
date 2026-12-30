@@ -1,7 +1,7 @@
 // What you see of the enemies, the hands and the effects. Hit areas live in game.js and never move with any of this.
 import * as T from './lib/three.module.js';
 import { bake } from './bake.js';
-import { barkSkin, clothSkin } from './maps.js';
+import { clothSkin, steelSkin, woodSkin } from './maps.js';
 const V = (...a) => new T.Vector3(...a), UP = V(0, 1, 0);
 const std = (c, r = 0.8, m = 0) => new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 const hot = (c, k) => new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k) });
@@ -59,41 +59,67 @@ export function makeFigure() {
   pose(0); return { g, pose };
 }
 
-/* ---------- your hands and the stick ---------- */
-export function makeStick(cam) {
-  const REST = V(0.2, -0.19, -0.62), root = new T.Group(), stick = new T.Group(); cam.add(root); root.add(stick); root.position.copy(REST); stick.scale.setScalar(0.8);
-  const wood = new T.MeshStandardMaterial({ color: '#b98a5c', ...barkSkin(), roughness: 1 }), bark = std('#5f3d22', 0.95), cut = std('#d8b078', 0.8), glove = new T.MeshStandardMaterial({ color: '#3a4050', ...clothSkin(), roughness: 1 }), pad = std('#c8323f', 0.6), sleeve = new T.MeshStandardMaterial({ color: '#e0d8ca', ...clothSkin(), roughness: 1 }), cuff = std('#1c1f27', 0.7), wrap = std('#a92c3a', 0.9), leaf = std('#5f9a45', 0.8); leaf.side = T.DoubleSide;
-  // a slightly crooked branch
-  const curve = new T.CatmullRomCurve3([V(0, 0, 0.23), V(0.002, 0.001, 0.1), V(-0.003, 0.002, -0.08), V(0.003, -0.002, -0.27), V(0, 0.001, -0.44), V(0, 0, -0.58)]), rodGeo = new T.TubeGeometry(curve, 60, 0.02, 14), P = rodGeo.attributes.position, c = V();
-  for (let i = 0; i < P.count; i++) { const u = Math.floor(i / 15) / 60; curve.getPointAt(u, c); const k = 1.08 - 0.42 * u + 0.07 * Math.exp(-(((u - 0.33) / 0.02) ** 2)) + 0.09 * Math.exp(-(((u - 0.66) / 0.018) ** 2)) + 0.02 * Math.sin(u * 40 + (i % 15)); P.setXYZ(i, c.x + (P.getX(i) - c.x) * k, c.y + (P.getY(i) - c.y) * k, P.getZ(i)); } rodGeo.computeVertexNormals(); put(stick, rodGeo, wood);
-  const end = put(stick, new T.CircleGeometry(0.0216, 18), cut, 0, 0, 0.2305); for (const r of [0.007, 0.013]) put(stick, new T.RingGeometry(r, r + 0.0016, 18), bark, 0, 0, 0.231); end.renderOrder = 0;
-  limb(stick, V(0, 0.01, -0.35), V(0.012, 0.062, -0.4), 0.0075, 0.004, wood, 8); limb(stick, V(0.006, 0.036, -0.375), V(-0.012, 0.055, -0.395), 0.004, 0.002, wood, 6);
-  for (const [x, y, z, a, b] of [[0.018, 0.075, -0.41, 0.6, 0.4], [-0.018, 0.064, -0.4, -0.9, 0.2]]) { const s = new T.Shape(); s.moveTo(0, -0.022); s.quadraticCurveTo(0.018, 0, 0, 0.03); s.quadraticCurveTo(-0.018, 0, 0, -0.022); const o = put(stick, new T.ShapeGeometry(s, 8), leaf, x, y, z); o.rotation.set(b - 0.5, 0.3, -a); }
-  for (let i = 0; i < 7; i++) { const o = put(stick, new T.TorusGeometry(0.0205, 0.0038, 8, 20), wrap, 0, 0, 0.055 + i * 0.0072); o.rotation.y = 0.12; }
-  // held like a gun: a side branch is the grip, a twig is the trigger, the other hand supports the front
+/* ---------- your hands and the rifle ---------- */
+export function makeRifle(cam) {
+  const REST = V(0.185, -0.178, -0.52), root = new T.Group(), stick = new T.Group(); cam.add(root); root.add(stick); root.position.copy(REST); stick.scale.setScalar(0.88); stick.rotation.set(0.015, 0.05, -0.05);
+  const glove = new T.MeshStandardMaterial({ color: '#3a4050', ...clothSkin(), roughness: 1 }), pad = std('#c8323f', 0.6), sleeve = new T.MeshStandardMaterial({ color: '#e0d8ca', ...clothSkin(), roughness: 1 }), cuff = std('#1c1f27', 0.7);
+  const steel = new T.MeshStandardMaterial({ color: '#565b63', ...steelSkin(), normalScale: new T.Vector2(0.4, 0.4), roughness: 0.44, metalness: 0.7 }), black = new T.MeshStandardMaterial({ color: '#2f3339', ...steelSkin(), normalScale: new T.Vector2(0.4, 0.4), roughness: 0.55, metalness: 0.55 }), bright = std('#a9aeb5', 0.3, 0.9), wood = new T.MeshStandardMaterial({ color: '#a06f48', ...woodSkin(), roughness: 0.46 }), hole = std('#07080a', 1), brass = std('#d9a441', 0.28, 0.85);
+  // The rifle: an original model in the classic long-stroke, wood and stamped steel style. Side profiles are drawn as [z, y] in metres
+  // (muzzle at -z) and given a thickness across x, with rounded edges.
+  const side = (g, pts, w, m, x = 0, r = 0.0022, seg = 3) => { const sh = new T.Shape(pts.map(p => new T.Vector2(...p))), q = new T.ExtrudeGeometry(sh, { depth: Math.max(0.0004, w - r * 2), bevelEnabled: r > 0, bevelSize: r, bevelOffset: -r, bevelThickness: r, bevelSegments: seg, curveSegments: 10 }); q.translate(0, 0, -(w - r * 2) / 2); q.rotateY(-Math.PI / 2); return put(g, q, m, x); };
+  const rod = (g, z1, z2, y, r1, r2, m, x = 0, n = 24) => limb(g, V(x, y, z1), V(x, y, z2), r1, r2, m, n), ring = (g, z, y, r, t, m, x = 0) => put(g, new T.TorusGeometry(r, t, 8, 28), m, x, y, z), pin = (z, y, r = 0.0032) => { for (const q of [-1, 1]) { const o = put(stick, new T.CylinderGeometry(r, r, 0.0022, 14), steel, q * 0.0178, y, z); o.rotation.z = Math.PI / 2; ring(stick, z, y, r * 1.1, 0.0006, black, q * 0.0179).rotation.y = Math.PI / 2; } };
+  // receiver, top cover with pressed ribs, and the parts on its sides
+  side(stick, [[0.168, -0.027], [0.172, 0.012], [0.166, 0.02], [-0.108, 0.02], [-0.112, 0.008], [-0.108, -0.026], [-0.092, -0.031], [0.1, -0.031]], 0.0345, steel);
+  { const c = put(stick, new T.CylinderGeometry(0.0166, 0.0166, 0.222, 30, 1, false, -Math.PI / 2, Math.PI), steel, 0, 0.0195, 0.054); c.rotation.x = -Math.PI / 2; c.scale.y = 1; c.scale.z = 1.06; ball(stick, 0, 0.0195, 0.165, 0.0164, 0.0172, 0.008, steel, 22); for (const z of [0.02, 0.05, 0.08, 0.11, 0.14]) { const o = put(stick, new T.TorusGeometry(0.0168, 0.0016, 8, 24, Math.PI), steel, 0, 0.0198, z); o.scale.y = 1.06; } }
+  for (const q of [-1, 1]) { side(stick, [[0.16, 0.0135], [-0.098, 0.0135], [-0.098, 0.0165], [0.16, 0.0165]], 0.002, black, q * 0.0176, 0.0006, 1); side(stick, [[-0.02, -0.023], [-0.026, -0.008], [-0.05, -0.008], [-0.056, -0.023]], 0.0022, black, q * 0.0174, 0.0008, 2); }
+  for (const [z, y] of [[-0.098, 0.006], [-0.098, -0.018], [-0.078, 0.008], [0.155, 0.004], [0.155, -0.018], [0.14, -0.006], [0.085, -0.008], [0.056, -0.004], [0.03, -0.022]]) pin(z, y);
+  side(stick, [[0.09, 0.004], [0.094, -0.004], [0.02, -0.0155], [-0.004, -0.013], [-0.004, -0.008], [0.02, -0.0085]], 0.003, black, 0.0196, 0.0009, 2); side(stick, [[0.02, 0.006], [0.02, 0.021], [-0.05, 0.021], [-0.05, 0.006]], 0.002, hole, 0.0172, 0.0004, 1);
+  const bolt = new T.Group(); stick.add(bolt); limb(bolt, V(0.012, 0.0145, -0.036), V(0.04, 0.0165, -0.036), 0.0046, 0.0036, bright, 14); ball(bolt, 0.041, 0.0166, -0.036, 0.0052, 0.0056, 0.0056, bright, 14); side(bolt, [[0.016, 0.009], [0.016, 0.0185], [-0.046, 0.0185], [-0.046, 0.009]], 0.003, bright, 0.0176, 0.0008, 1);
+  // sights
+  side(stick, [[-0.058, 0.019], [-0.06, 0.036], [-0.07, 0.0415], [-0.106, 0.0405], [-0.122, 0.031], [-0.126, 0.008], [-0.112, 0.004], [-0.104, 0.019]], 0.027, steel); side(stick, [[-0.058, 0.0465], [-0.058, 0.0505], [-0.11, 0.0445], [-0.11, 0.0415]], 0.0125, black, 0, 0.0008, 2); for (const q of [-1, 1]) put(stick, new T.BoxGeometry(0.0046, 0.0068, 0.003), black, q * 0.004, 0.0525, -0.0585); put(stick, new T.BoxGeometry(0.018, 0.0045, 0.008), black, 0, 0.0475, -0.082);
+  // barrel, gas tube, gas block, front sight and slanted muzzle brake
+  rod(stick, -0.1, -0.572, 0.004, 0.0098, 0.0082, black); rod(stick, -0.115, -0.372, 0.0335, 0.0092, 0.0092, steel); for (const z of [-0.325, -0.337, -0.349]) ring(stick, z, 0.0335, 0.0094, 0.0011, black);
+  side(stick, [[-0.36, -0.0065], [-0.36, 0.044], [-0.382, 0.044], [-0.41, 0.015], [-0.413, -0.0065]], 0.0215, steel); rod(stick, -0.354, -0.366, 0.0335, 0.0112, 0.0112, steel);
+  side(stick, [[-0.482, -0.008], [-0.48, 0.016], [-0.492, 0.04], [-0.512, 0.04], [-0.523, 0.016], [-0.522, -0.008], [-0.514, -0.016], [-0.49, -0.016]], 0.0195, steel); for (const q of [-1, 1]) side(stick, [[-0.493, 0.036], [-0.491, 0.056], [-0.497, 0.066], [-0.507, 0.066], [-0.513, 0.056], [-0.511, 0.036]], 0.0026, steel, q * 0.0086, 0.0008, 2); limb(stick, V(0, 0.036, -0.502), V(0, 0.0605, -0.502), 0.0019, 0.0014, black, 10);
+  { const g = new T.CylinderGeometry(0.0122, 0.0122, 0.036, 26, 1), q = g.attributes.position; for (let i = 0; i < q.count; i++) if (q.getY(i) > 0) q.setY(i, q.getY(i) - q.getZ(i) * 0.75); g.computeVertexNormals(); const o = put(stick, g, black, 0, 0.004, -0.578); o.rotation.x = -Math.PI / 2; ring(stick, -0.562, 0.004, 0.0122, 0.0012, steel); }
+  rod(stick, -0.31, -0.535, -0.0125, 0.0026, 0.0026, bright, 0, 10);
+  // wooden handguards with a finger groove and steel bands
+  side(stick, [[-0.112, -0.026], [-0.112, 0.012], [-0.302, 0.0115], [-0.302, -0.018], [-0.27, -0.0245], [-0.2, -0.029], [-0.15, -0.029]], 0.045, wood, 0, 0.0105, 7); side(stick, [[-0.127, 0.0165], [-0.127, 0.041], [-0.2, 0.0465], [-0.306, 0.0445], [-0.306, 0.0165]], 0.0325, wood, 0, 0.0095, 7);
+  for (const q of [-1, 1]) side(stick, [[-0.135, 0.0005], [-0.135, 0.0045], [-0.285, 0.0045], [-0.285, 0.0005]], 0.002, hole, q * 0.0219, 0.0006, 1);
+  side(stick, [[-0.3, -0.021], [-0.3, 0.0165], [-0.316, 0.0165], [-0.316, -0.018]], 0.041, steel, 0, 0.004, 4); side(stick, [[-0.304, 0.018], [-0.304, 0.0475], [-0.314, 0.0475], [-0.314, 0.018]], 0.034, steel, 0, 0.006, 4);
+  // curved magazine with pressed ribs
+  { const arc = (a, b, n, t0, t1) => { const l = [], m = (t, o) => { const k = t * 0.74, q = 0.285; return [-0.018 - q * (1 - Math.cos(k)) - o * Math.cos(k), -0.022 - q * Math.sin(k) + o * Math.sin(k)]; }; for (let i = 0; i <= n; i++) l.push(m(t0 + (t1 - t0) * i / n, a)); for (let i = n; i >= 0; i--) l.push(m(t0 + (t1 - t0) * i / n, b)); return l; };
+    side(stick, arc(-0.034, 0.036, 14, 0, 1), 0.0245, black, 0, 0.004, 4); for (const [a, b] of [[-0.024, -0.0145], [-0.0045, 0.005], [0.015, 0.0245]]) side(stick, arc(a, b, 14, 0.16, 0.95), 0.0275, black, 0, 0.0016, 2); side(stick, arc(0.03, 0.0385, 14, 0.1, 0.98), 0.012, black, 0, 0.002, 2); side(stick, arc(-0.0365, 0.0385, 2, 0.975, 1.035), 0.0275, steel, 0, 0.002, 2); }
+  // trigger, guard, magazine catch
+  put(stick, new T.TubeGeometry(new T.CatmullRomCurve3([V(0, -0.03, 0.028), V(0, -0.052, 0.036), V(0, -0.062, 0.06), V(0, -0.058, 0.09), V(0, -0.034, 0.104)]), 30, 0.0034, 8), steel).scale.x = 1.7; put(stick, new T.TubeGeometry(new T.CatmullRomCurve3([V(0, -0.029, 0.063), V(0, -0.04, 0.066), V(0, -0.052, 0.058)]), 14, 0.0028, 10), bright).scale.x = 1.5; side(stick, [[0.026, -0.03], [0.03, -0.05], [0.024, -0.056], [0.018, -0.03]], 0.012, steel, 0, 0.0014, 2);
+  // stock with a steel butt plate and sling loops
+  side(stick, [[0.166, 0.013], [0.19, 0.0125], [0.225, 0.009], [0.415, -0.006], [0.42, -0.03], [0.415, -0.118], [0.4, -0.118], [0.232, -0.041], [0.195, -0.031], [0.166, -0.027]], 0.0365, wood, 0, 0.0095, 7); side(stick, [[0.414, -0.004], [0.42, -0.006], [0.424, -0.06], [0.42, -0.12], [0.413, -0.12]], 0.0372, steel, 0, 0.002, 2); side(stick, [[0.166, 0.0145], [0.196, 0.0135], [0.196, 0.0095], [0.166, 0.009]], 0.02, steel, 0, 0.0015, 2);
+  for (const [z, y] of [[0.3, -0.045], [-0.386, -0.004]]) { const o = ring(stick, z, y, 0.0085, 0.0016, bright, -0.0205); o.rotation.y = Math.PI / 2 + 0.5; }
   const finger = (g, pts, r, m = glove) => { const q = new T.CatmullRomCurve3(pts.map(p => V(...p))); put(g, new T.TubeGeometry(q, 22, r, 12), m); for (const e of [pts[0], pts[pts.length - 1]]) ball(g, ...e, r, r, r, m, 14); };
   const curl = (g, R, r, from, to, place) => { const l = []; for (let i = 0; i <= 8; i++) { const a = from + (to - from) * i / 8; l.push(place(Math.cos(a) * R, Math.sin(a) * R)); } finger(g, l, r); ball(g, ...l[1], r * 1.13, r * 1.13, r * 1.13, glove, 14); };
   const arm = (g, wrist, elbow) => { const at = k => wrist.clone().lerp(elbow, k); limb(g, wrist, at(0.16), 0.027, 0.031, glove); limb(g, at(0.12), at(0.2), 0.036, 0.037, cuff, 24); limb(g, at(0.135), at(0.15), 0.0372, 0.0374, pad, 24); limb(g, at(0.18), elbow, 0.036, 0.058, sleeve, 28); for (const [k, r] of [[0.24, 0.039], [0.31, 0.041]]) ball(g, ...at(k).toArray(), r, r * 0.9, r, sleeve); };
-  const right = new T.Group(); right.position.set(0, -0.012, 0.13); right.rotation.x = -0.3; stick.add(right); limb(right, V(0, 0.01, 0), V(0, -0.125, 0), 0.02, 0.016, wood); put(right, new T.CircleGeometry(0.0158, 16), cut, 0, -0.1255, 0).rotation.x = Math.PI / 2;
+  const right = new T.Group(); right.position.set(0, -0.012, 0.13); right.rotation.x = -0.3; stick.add(right); side(right, [[-0.021, -0.006], [0.017, -0.012], [0.02, -0.04], [0.021, -0.11], [0.014, -0.124], [-0.012, -0.122], [-0.018, -0.1], [-0.016, -0.05]], 0.031, wood, 0, 0.0085, 6);
   for (let i = 0; i < 3; i++) curl(right, 0.03, 0.0118 - i * 0.0006, 0.2, 3.9, (x, z) => [x, -0.044 - i * 0.0225, -z]);
   finger(right, [[0.03, -0.02, 0.004], [0.033, -0.016, -0.035], [0.02, -0.016, -0.066], [0.004, -0.018, -0.074]], 0.0105);
   ball(right, 0.024, -0.05, 0.022, 0.021, 0.047, 0.033, glove); ball(right, 0.012, -0.03, 0.036, 0.026, 0.032, 0.022, glove); ball(right, 0.037, -0.046, 0.024, 0.0115, 0.027, 0.02, pad);
   finger(right, [[0.002, -0.016, 0.044], [-0.024, -0.012, 0.022], [-0.031, -0.014, -0.012], [-0.028, -0.018, -0.03]], 0.0125); arm(right, V(0.024, -0.052, 0.045), V(0.17, -0.25, 0.42));
-  limb(stick, V(0, -0.018, 0.045), V(0, -0.05, 0.058), 0.005, 0.0028, bark, 8);
-  const front = new T.Group(); front.position.z = -0.2; stick.add(front); for (let i = 0; i < 4; i++) curl(front, 0.029, 0.0122 - (i === 0 || i === 3 ? 0.001 : 0), -1.7, 1.75, (x, y) => [x, y, -0.036 + i * 0.024]);
+  const front = new T.Group(); front.position.set(0, -0.01, -0.215); stick.add(front); for (let i = 0; i < 4; i++) curl(front, 0.029, 0.0122 - (i === 0 || i === 3 ? 0.001 : 0), -1.9, 0.72, (x, y) => [x, y, -0.036 + i * 0.024]);
   ball(front, -0.006, -0.033, 0.002, 0.026, 0.02, 0.05, glove); ball(front, -0.022, -0.02, 0.014, 0.015, 0.022, 0.036, glove); ball(front, -0.012, -0.046, 0.004, 0.018, 0.012, 0.034, pad);
-  finger(front, [[-0.026, -0.018, 0.03], [-0.034, 0.002, 0.01], [-0.03, 0.017, -0.018], [-0.022, 0.024, -0.036]], 0.0122); arm(front, V(-0.018, -0.042, 0.03), V(-0.2, -0.36, 0.27));
-  [right, front, stick].forEach(bake);
+  finger(front, [[-0.026, -0.02, 0.03], [-0.035, -0.004, 0.008], [-0.034, 0.008, -0.022], [-0.032, 0.013, -0.046]], 0.0122); arm(front, V(-0.018, -0.042, 0.03), V(-0.2, -0.36, 0.27));
+  [right, front, bolt, stick].forEach(bake);
+  // empty cases thrown out to the right
+  const cases = Array.from({ length: 5 }, () => { const o = put(root, lathe([[0, -0.016], [0.0052, -0.016], [0.0052, 0.008], [0.0036, 0.011], [0.0036, 0.017], [0, 0.017]], 12), brass); o.visible = false; return { o, v: V(), t: 0 }; }); let nc = 0;
   // muzzle flash
   const cv = document.createElement('canvas'); cv.width = cv.height = 128; { const x = cv.getContext('2d'), r = x.createRadialGradient(64, 64, 2, 64, 64, 62); r.addColorStop(0, '#fff'); r.addColorStop(0.18, 'rgba(255,214,120,.95)'); r.addColorStop(0.45, 'rgba(255,120,40,.35)'); r.addColorStop(1, 'rgba(255,90,20,0)'); x.fillStyle = r; x.fillRect(0, 0, 128, 128); x.globalCompositeOperation = 'lighter'; x.translate(64, 64); for (let i = 0; i < 6; i++) { x.rotate(Math.PI / 3); x.fillStyle = 'rgba(255,190,90,.8)'; x.beginPath(); x.moveTo(-5, 0); x.lineTo(0, -60 + (i % 2) * 22); x.lineTo(5, 0); x.fill(); } }
-  const flash = put(stick, new T.PlaneGeometry(0.2, 0.2), new T.MeshBasicMaterial({ map: new T.CanvasTexture(cv), color: new T.Color(3, 2.6, 2), blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false }), 0, 0, -0.61); flash.visible = false;
+  const flash = put(stick, new T.PlaneGeometry(0.2, 0.2), new T.MeshBasicMaterial({ map: new T.CanvasTexture(cv), color: new T.Color(3, 2.6, 2), blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false }), 0, 0.004, -0.63); flash.visible = false;
   const light = new T.PointLight('#ffb45c', 0, 9, 1.6); light.position.set(0, 0.03, -0.75); stick.add(light);
-  root.traverse(o => { if (!o.isLight) o.layers.set(1); }); const muzzle = new T.Object3D(); muzzle.position.z = -0.59; stick.add(muzzle);
+  root.traverse(o => { if (!o.isLight) o.layers.set(1); }); const muzzle = new T.Object3D(); muzzle.position.set(0, 0.004, -0.6); stick.add(muzzle);
   let kick = 0, lit = 0, walk = 0, sx = 0, sy = 0, roll = 0, ly = 0, lp = 0;
   return {
-    root, light, tip: v => muzzle.getWorldPosition(v), fire() { kick = 1; lit = 1; flash.rotation.z = Math.random() * 6; flash.scale.setScalar(0.8 + Math.random() * 0.6); },
+    root, light, tip: v => muzzle.getWorldPosition(v), fire() { kick = 1; lit = 1; const q = cases[nc++ % cases.length]; q.t = 0.55; q.o.visible = true; q.o.position.set(0.03, 0.02, -0.03); q.v.set(1.5 + Math.random() * 0.6, 1.3 + Math.random() * 0.5, 0.3 + Math.random() * 0.3); flash.rotation.z = Math.random() * 6; flash.scale.setScalar(0.8 + Math.random() * 0.6); },
     update(dt, speed, yaw, pitch, total = Math.abs(speed)) {   // only looks: aim always follows the crosshair
-      const s = Math.min(0.05, dt / 1000), e = k => 1 - Math.exp(-k * s), lim = v => Math.max(-0.05, Math.min(0.05, v)); kick *= Math.exp(-15 * s); lit = Math.max(0, lit - s / 0.05); flash.visible = lit > 0; light.intensity = lit * 7;
+      const s = Math.min(0.05, dt / 1000), e = k => 1 - Math.exp(-k * s), lim = v => Math.max(-0.05, Math.min(0.05, v)); kick *= Math.exp(-15 * s); lit = Math.max(0, lit - s / 0.05); flash.visible = lit > 0; light.intensity = lit * 7; bolt.position.z = 0.062 * Math.max(0, kick * 1.6 - 0.6);
+      for (const q of cases) if (q.t > 0) { q.t -= s; q.v.y -= 7 * s; q.o.position.addScaledVector(q.v, s); q.o.rotation.x += 19 * s; q.o.rotation.z += 13 * s; q.o.visible = q.t > 0; }
       sx += (lim((yaw - ly) * 0.9) - sx) * e(14); sy += (lim((pitch - lp) * 0.9) - sy) * e(14); ly = yaw; lp = pitch; walk += s * total * 1.8; roll += (-speed * 0.011 - roll) * e(11); const k = Math.min(1, total / 5);
       root.position.set(REST.x + sx * 0.5 + 0.005 * k * Math.sin(walk) - speed * 0.0016, REST.y - sy * 0.5 + 0.004 * k * Math.abs(Math.cos(walk)) + 0.0015 * Math.sin(performance.now() / 700), REST.z + kick * 0.055); root.rotation.set(kick * 0.1 - sy, sx * 1.2, roll);
     },

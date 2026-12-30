@@ -1,10 +1,10 @@
 {
-  "version": "1.7.0",
+  "version": "1.8.0",
   "shell": 1,
   "files": {
     "actors.js": {
-      "sha256": "d48251cb8a1c013e64337796c680ffa18670ce8fd73f7c308fbe6923ddd7a7fa",
-      "size": 21378
+      "sha256": "4e1204da6b88bacd9acbe5f6ce1ccbb3ce189077ba0552526f36af78251328d2",
+      "size": 27957
     },
     "bake.js": {
       "sha256": "918d13a4942fa0caa5b3348dce0e4c9fcdbbe069914c7b6f25984a1987af525f",
@@ -35,12 +35,12 @@
       "size": 18328
     },
     "game.js": {
-      "sha256": "5023efc1b9d881d48f7322bf1745835163663fd410583c9321b8de149d5a5b63",
-      "size": 42688
+      "sha256": "59f2a76ae92756da620ecce101427ab6d2a8581c865427a2994126d115972eb6",
+      "size": 43846
     },
     "graphics.js": {
-      "sha256": "31e151998bed121bfdda78fd632019930739f574f25dc165bf1a2762d7befaa4",
-      "size": 22948
+      "sha256": "f87872b5b74bf3767a616afc91ed8db433089555973dfffe5966e8de13a6d256",
+      "size": 23353
     },
     "icon.png": {
       "sha256": "ed4c942da2bf91fc57380b7119ba1cf9013e901112246963af949f92b0ee00c6",
@@ -111,8 +111,8 @@
       "size": 675006
     },
     "maps.js": {
-      "sha256": "e56b6bdb037c8a3c70083699e6ca76d31b421b8c8a0cac92f2b7e4c5acd56b29",
-      "size": 51217
+      "sha256": "49da07b9e573422dcec07700d01695aa38b76a1523e7b5c3f73704fc61171a6a",
+      "size": 52526
     },
     "model.js": {
       "sha256": "d2eb58b1016cfb74672f492eb7407a87be0dff3ffaff79f21002c13ae365f4cb",
@@ -131,7 +131,7 @@
       "size": 13202
     },
     "version.json": {
-      "sha256": "f1935b61b63bbbe70530ce505b902dd8af05dd34fc4f9ebfd4a3d9a642b74b98",
+      "sha256": "5c5c922803471976147fd019a9c2cefec821a5229da80295ff6ed62efe092781",
       "size": 23
     }
   }
