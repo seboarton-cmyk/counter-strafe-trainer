@@ -39,3 +39,7 @@ Installed apps check `update.json` when they open and show an Update button. Thi
 ## Copyright
 
 Copyright (c) 2026 seboarton-cmyk. All rights reserved. See [LICENSE](LICENSE) and [THIRD-PARTY.md](THIRD-PARTY.md).
+
+## Maps and graphics
+
+Six original maps (Practice yard, Sandstone market, Frozen harbour, Canal town, Rooftops at dusk, Jungle ruins) or a random one. None of them copies a real game map. **Settings > Graphics** switches between full graphics (planar reflections, volumetric fog, bloom, color grading) and a fast setting. Automatic picks the fast one if full graphics can't keep up.

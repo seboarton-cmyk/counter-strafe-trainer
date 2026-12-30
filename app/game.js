@@ -1,5 +1,7 @@
 import * as T from './lib/three.module.js';
 import { advance, timeTo, judge, countered, DEADZONE } from './model.js';
+import { MAPS, RANDOM, TILE, scenery, reseed } from './maps.js';
+import { makeSky, makeFloorMirror, makePipeline } from './graphics.js';
 import { SCENARIOS, MIX, pick, headShows } from './scenarios.js';
 const $ = i => document.getElementById(i);
 
@@ -10,12 +12,14 @@ const GUNS = {   // run speed m/s, shots per second, first-shot spread in degree
   classic: { run: 5.73, rate: 6.75, spread: 0.4, sprint: 2.3 },
 };
 const YAW = 0.07;                      // Valorant: degrees per mouse count at sensitivity 1
-const DEF = { gun: 'phantom', sens: 0.4, vol: 0.5, build: 264, scene: 'short', bests: {}, cross: 'white', size: 6, dot: false, must: true };
+const DEF = { gun: 'phantom', sens: 0.4, vol: 0.5, build: 264, scene: 'short', map: 'market', gfx: 'auto', bests: {}, cross: 'white', size: 6, dot: false, must: true };
 const CROSS = { white: '#ffffff', green: '#3dff6e', cyan: '#35f3ff', yellow: '#fff23d', pink: '#ff5ad1' };
 let cfg = { ...DEF };
 try { cfg = { ...DEF, ...JSON.parse(localStorage.getItem('cst') || '{}') }; } catch {}
 if (cfg.best) { cfg.bests = { short: cfg.best, ...cfg.bests }; delete cfg.best; }   // saved by version 1.1
 if (cfg.scene !== 'mix' && !SCENARIOS[cfg.scene]) cfg.scene = 'short';
+if (cfg.map !== 'random' && !MAPS[cfg.map]) cfg.map = DEF.map;
+if (!['auto', 'high', 'low'].includes(cfg.gfx)) cfg.gfx = 'auto';
 if (!CROSS[cfg.cross]) cfg.cross = DEF.cross;
 if (!GUNS[cfg.gun]) cfg.gun = DEF.gun;
 const save = () => { try { localStorage.setItem('cst', JSON.stringify(cfg)); } catch {} };
@@ -44,40 +48,76 @@ document.querySelector('form').addEventListener('submit', e => e.preventDefault(
 
 /* ---------- scene, in metres ---------- */
 const renderer = new T.WebGLRenderer({ canvas: $('scene'), antialias: true, powerPreference: 'high-performance' });
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
-const scene = new T.Scene(); scene.background = new T.Color('#a9d3dc'); scene.fog = new T.Fog('#e9d8bd', 22, 70);
-const cam = new T.PerspectiveCamera(70.53, 16 / 9, 0.05, 120); cam.rotation.order = 'YXZ'; scene.add(cam);
-scene.add(new T.HemisphereLight('#dff3ff', '#b98a5e', 1.7));
-const sun = new T.DirectionalLight('#fff0d2', 2.6); sun.position.set(-9, 14, 5); sun.target.position.set(0, 0, -9);
-sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005;
-Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 16, bottom: -16, far: 50 }); scene.add(sun, sun.target);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.shadowMap.autoUpdate = false;
+const scene = new T.Scene(); scene.fog = new T.Fog('#e9d8bd', 22, 70);
+const cam = new T.PerspectiveCamera(70.53, 16 / 9, 0.05, 260); cam.rotation.order = 'YXZ'; cam.layers.enable(1); scene.add(cam);   // layer 1: the stick, left out of reflections
+const hemi = new T.HemisphereLight('#dff3ff', '#b98a5e', 1), sun = new T.DirectionalLight('#fff0d2', 2.6); sun.target.position.set(0, 0, -9);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
+Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 17, bottom: -17, far: 60 }); scene.add(hemi, sun, sun.target);
+const sky = makeSky(), mirror = makeFloorMirror(); scene.add(sky, mirror);
+const gfx = makePipeline(renderer, scene, cam, sky, mirror);
 const mat = (c, r = 0.9) => new T.MeshStandardMaterial({ color: c, roughness: r });
 function box(w, h, d, x, y, z, c, parent = scene) {
-  const m = new T.Mesh(new T.BoxGeometry(w, h, d), typeof c === 'string' ? mat(c) : c);
+  const geo = new T.BoxGeometry(w, h, d), uv = geo.attributes.uv, f = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let i = 0; i < 24; i++) { const [a, b] = f[i >> 2]; uv.setXY(i, uv.getX(i) * a / TILE, uv.getY(i) * b / TILE); }   // textures keep their real size
+  const m = new T.Mesh(geo, typeof c === 'string' ? mat(c) : c);
   m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m;
 }
+// surfaces that every map re-dresses
+const S = Object.fromEntries(['floor', 'wall', 'side', 'post', 'trim', 'cover', 'base', 'crate'].map(k => [k, new T.MeshStandardMaterial()]));
 const EYE = 1.6, solid = [];
-solid.push(box(40, 0.2, 40, 0, -0.1, -8, '#d8b88a'));
-solid.push(box(40, 5, 0.6, 0, 2.5, -21, '#e8c99c'), box(40, 0.5, 0.9, 0, 5.1, -21, '#b5573f'));
-for (const s of [-1, 1]) solid.push(box(0.6, 4, 40, s * 13, 2, -8, '#dcb98b'), box(0.9, 0.45, 40, s * 13, 4.1, -8, '#b5573f'));
-for (let x = -9; x <= 9; x += 3) solid.push(box(0.5, 5, 0.3, x, 2.5, -20.6, '#d9b27f'));
-for (let x = -12; x <= 12; x += 2) box(0.05, 0.012, 34, x, 0.002, -5, '#c5a271').castShadow = false;  // floor lines make speed readable
-for (let z = -18; z <= 4; z += 2) box(26, 0.012, 0.05, 0, 0.002, z, '#c5a271').castShadow = false;
+solid.push(box(40, 0.2, 40, 0, -0.1, -8, S.floor));
+solid.push(box(40, 5, 0.6, 0, 2.5, -21, S.wall), box(40, 0.4, 0.9, 0, 5.2, -21, S.trim)); box(40, 0.16, 0.76, 0, 4.92, -21, S.post); box(40, 0.45, 0.76, 0, 0.22, -21, S.base);
+for (const s of [-1, 1]) {
+  solid.push(box(0.6, 4, 40, s * 13, 2, -8, S.side), box(0.9, 0.4, 40, s * 13, 4.2, -8, S.trim)); box(0.76, 0.16, 40, s * 13, 3.92, -8, S.post); box(0.76, 0.45, 40, s * 13, 0.22, -8, S.base);
+  for (const z of [-2.5, -6.5, -10.5, -14.5, -18.5]) box(0.74, 3.8, 0.36, s * 13, 1.9, z, S.post);
+}
+for (let x = -9; x <= 9; x += 3) { solid.push(box(0.5, 5, 0.3, x, 2.5, -20.6, S.post)); box(0.62, 0.55, 0.4, x, 0.27, -20.6, S.base); box(0.62, 0.22, 0.4, x, 4.7, -20.6, S.trim); }
 
 // walls and crates of each scenario, shown one set at a time
 const sets = {};
 for (const [k, sc] of Object.entries(SCENARIOS)) {
   const g = new T.Group(), hit = []; g.visible = false; scene.add(g);
-  for (const [x, z, w, d] of sc.walls) hit.push(box(w, 3.4, d, x, 1.7, z, '#b5573f', g), box(w + 0.2, 0.3, d + 0.2, x, 0.15, z, '#7f3a30', g), box(w + 0.2, 0.25, d + 0.2, x, 3.5, z, '#7f3a30', g));
-  for (const [x, z, w, d, h] of sc.low || []) hit.push(box(w, h, d, x, h / 2, z, '#3f7f80', g));
+  for (const [x, z, w, d] of sc.walls) {
+    hit.push(box(w, 3.4, d, x, 1.7, z, S.cover, g), box(w + 0.2, 0.3, d + 0.2, x, 0.15, z, S.base, g), box(w + 0.2, 0.22, d + 0.2, x, 3.5, z, S.trim, g));
+    box(w + 0.1, 0.08, d + 0.1, x, 0.34, z, S.base, g); box(w + 0.1, 0.1, d + 0.1, x, 3.34, z, S.post, g); box(w + 0.32, 0.1, d + 0.32, x, 3.66, z, S.trim, g);
+    for (const s of [-1, 1]) for (const q of [-1, 1]) box(0.18, 2.95, 0.18, x + s * (w / 2 - 0.075), 1.83, z + q * (d / 2 - 0.075), S.post, g);
+    const n = Math.max(1, Math.round((w - 0.4) / 1.5)), pw = (w - 0.4) / n, f = z + d / 2 + 0.012;   // raised frames on the front
+    for (let i = 0; i < n; i++) { const c = x - (w - 0.4) / 2 + pw * (i + 0.5), iw = pw - 0.24; for (const y of [0.85, 2.85]) box(iw, 0.07, 0.03, c, y, f, S.post, g); for (const s of [-1, 1]) box(0.07, 2.07, 0.03, c + s * (iw / 2 - 0.035), 1.85, f, S.post, g); }
+  }
+  for (const [x, z, w, d, h] of sc.low || []) {
+    hit.push(box(w, h, d, x, h / 2, z, S.crate, g)); const f = z + d / 2;
+    for (const y of [0.06, h - 0.06]) box(w + 0.04, 0.12, d + 0.04, x, y, z, S.base, g); for (const s of [-1, 1]) box(0.12, h, 0.04, x + s * (w / 2 - 0.06), h / 2, f, S.base, g);
+    const b = box(0.1, Math.hypot(w - 0.24, h - 0.24), 0.03, x, h / 2, f + 0.005, S.base, g); b.rotation.z = Math.atan2(w - 0.24, h - 0.24);
+  }
   sets[k] = { g, hit };
 }
-const shell = mat('#f3ead9', 0.5), dark = mat('#38444c', 0.6), red = mat('#e63946', 0.5);
+// maps: built the first time they are shown
+const looks = {}, pmrem = new T.PMREMGenerator(renderer), dot = document.createElement('canvas'), snow = new T.Points(new T.BufferGeometry(), new T.PointsMaterial({ color: '#ffffff', size: 0.045, map: new T.CanvasTexture(dot), depthWrite: false, transparent: true, opacity: 0.85 }));
+dot.width = dot.height = 32; { const x = dot.getContext('2d'); x.fillStyle = '#fff'; x.beginPath(); x.arc(16, 16, 15, 0, 7); x.fill(); }
+snow.geometry.setAttribute('position', new T.BufferAttribute(Float32Array.from({ length: 1500 }, (_, i) => i % 3 === 1 ? Math.random() * 8 : i % 3 ? -Math.random() * 21 + 1 : Math.random() * 26 - 13), 3)); snow.frustumCulled = false; scene.add(snow);
+let onMap = null, hq = null; const sunDir = new T.Vector3();
+function dress(k) {
+  if (k === onMap) return; onMap = k; const m = MAPS[k];
+  if (!looks[k]) {
+    reseed(7 + Object.keys(MAPS).indexOf(k) * 101); const g = new T.Group(), h = scenery(g), l = looks[k] = { g, mats: m.make() }; m.decor(h);
+    for (const s of [-1, 1]) for (const z of [-3.4, -8.4, -12.6, -17.3]) h.prop(m.prop, s * 12.15, z);
+    scene.add(g);
+  }
+  for (const [n, l] of Object.entries(looks)) l.g.visible = n === k;
+  for (const [n, q] of Object.entries(looks[k].mats)) { Object.assign(S[n], q); S[n].metalness = n === 'floor' ? 0 : m.metal; S[n].roughness = 1; S[n].normalScale.setScalar(n === 'floor' ? 0.6 : 0.9); S[n].needsUpdate = true; }
+  const [c, power, x, y, z] = m.sun; sun.color.set(c); sun.intensity = power * 1.25; sun.position.set(x * 2, y * 2, z * 2 - 9); sunDir.set(x, y, z).normalize();
+  hemi.color.set(m.hemi[0]); hemi.groundColor.set(m.hemi[1]); hemi.intensity = m.hemi[2] * 0.62; scene.fog.color.set(m.fog[0]); scene.fog.near = m.fog[1]; scene.fog.far = m.fog[2]; snow.visible = !!m.snow;
+  const u = sky.material.uniforms; u.top.value.set(m.sky[0]); u.low.value.set(m.sky[1]); u.sun.value.copy(sunDir); u.sunCol.value.set(c); u.cloud.value = m.cloud; u.stars.value = m.stars || 0;
+  if (!looks[k].env) { const s = new T.Scene(); s.add(sky); looks[k].env = pmrem.fromScene(s, 0, 1, 200).texture; scene.add(sky); }
+  scene.environment = looks[k].env; scene.environmentIntensity = 0.55; gfx.look(m, sunDir); if (hq != null) gfx.set(hq);
+}
+const shell = mat('#f3ead9', 0.5), dark = mat('#38444c', 0.6), red = mat('#e63946', 0.5), visor = new T.MeshBasicMaterial({ color: new T.Color('#ff3b4e').multiplyScalar(2.2) });
 function makeBot() {
   const g = new T.Group(); scene.add(g); g.visible = false;
   const cyl = (a, b, h, x, y, m) => { const o = new T.Mesh(new T.CylinderGeometry(a, b, h, 20), m); o.position.set(x, y, 0); o.castShadow = true; g.add(o); return o; };
   const head = new T.Mesh(new T.SphereGeometry(0.14, 24, 18), shell); head.position.y = 1.6; head.castShadow = true; g.add(head);
-  box(0.2, 0.06, 0.04, 0, 1.62, 0.125, red, g);
+  box(0.2, 0.06, 0.04, 0, 1.62, 0.125, visor, g); box(0.34, 0.24, 0.05, 0, 1.22, 0.2, dark, g); box(0.12, 0.05, 0.02, 0, 1.24, 0.232, visor, g); for (const s of [-1, 1]) { box(0.17, 0.1, 0.2, s * 0.29, 1.41, 0, dark, g); box(0.15, 0.08, 0.26, s * 0.1, 0.04, 0.05, dark, g); }
   const parts = [head, cyl(0.24, 0.17, 0.52, 0, 1.17, red), cyl(0.16, 0.14, 0.2, 0, 0.83, dark), cyl(0.09, 0.07, 0.75, -0.1, 0.38, dark), cyl(0.09, 0.07, 0.75, 0.1, 0.38, dark)];
   cyl(0.06, 0.06, 0.12, 0, 1.44, dark); for (const s of [-1, 1]) { const a = cyl(0.055, 0.05, 0.55, s * 0.3, 1.13, dark); a.rotation.z = s * 0.14; }
   return { g, head, parts, up: false, seen: null, run: null };
@@ -89,9 +129,29 @@ const stick = new T.Group(); cam.add(stick); stick.position.set(0.2, -0.19, -0.6
   const wood = mat('#8a5a34', 0.85), bark = mat('#6b4226', 0.9);
   const rod = (a, b, l, x, y, z, m, tilt = 0) => { const o = new T.Mesh(new T.CylinderGeometry(a, b, l, 9), m); o.rotation.set(-Math.PI / 2 + tilt, 0, 0); o.position.set(x, y, z); stick.add(o); return o; };
   rod(0.013, 0.021, 0.8, 0, 0, -0.18, wood); for (const z of [0.1, -0.12, -0.36]) rod(0.021, 0.023, 0.025, 0, 0, z, bark);
-  rod(0.004, 0.009, 0.09, 0, 0.03, -0.27, bark, 0.8);
+  rod(0.004, 0.009, 0.09, 0, 0.03, -0.37, bark, 0.8);
+  // held like a gun: a side branch is the grip, a twig is the trigger, the other hand supports the front
+  const glove = mat('#2b2f3a', 0.75), pad = mat('#c8323f', 0.7), sleeve = mat('#d9d2c5', 0.95), cuff = mat('#1c1f27', 0.8), v = (...a) => new T.Vector3(...a);
+  const limb = (g, a, b, r1, r2, m) => { const d = b.clone().sub(a), o = new T.Mesh(new T.CylinderGeometry(r2, r1, d.length(), 20), m); o.position.copy(a).addScaledVector(d, 0.5); o.quaternion.setFromUnitVectors(v(0, 1, 0), d.normalize()); g.add(o); return o; };
+  const blob = (g, x, y, z, a, b, c, m) => { const o = new T.Mesh(new T.SphereGeometry(1, 20, 14), m); o.position.set(x, y, z); o.scale.set(a, b, c); g.add(o); return o; };
+  const finger = (g, pts, r, m = glove) => pts.forEach((q, i) => { blob(g, ...q, r, r, r, m); if (i) limb(g, v(...pts[i - 1]), v(...q), r, r, m); });
+  const curl = (g, R, r, from, to, place) => { const n = 9, l = []; for (let i = 0; i <= n; i++) { const a = from + (to - from) * i / n; l.push(place(Math.cos(a) * R, Math.sin(a) * R)); } finger(g, l, r); };
+  const arm = (g, wrist, elbow) => { const at = k => wrist.clone().lerp(elbow, k); limb(g, wrist, at(0.16), 0.027, 0.031, glove); limb(g, at(0.12), at(0.2), 0.036, 0.037, cuff); limb(g, at(0.18), elbow, 0.036, 0.056, sleeve); };
+  const right = new T.Group(); right.position.set(0, -0.012, 0.13); right.rotation.x = -0.3; stick.add(right);
+  limb(right, v(0, 0.01, 0), v(0, -0.125, 0), 0.02, 0.016, wood);
+  for (let i = 0; i < 3; i++) curl(right, 0.03, 0.0118 - i * 0.0006, 0.2, 3.9, (x, z) => [x, -0.044 - i * 0.0225, -z]);
+  finger(right, [[0.03, -0.02, 0.004], [0.033, -0.016, -0.035], [0.02, -0.016, -0.066], [0.004, -0.018, -0.074]], 0.0105);
+  blob(right, 0.024, -0.05, 0.022, 0.021, 0.047, 0.033, glove); blob(right, 0.012, -0.03, 0.036, 0.026, 0.032, 0.022, glove); blob(right, 0.036, -0.045, 0.024, 0.012, 0.03, 0.022, pad);
+  finger(right, [[0.002, -0.016, 0.044], [-0.024, -0.012, 0.022], [-0.031, -0.014, -0.012], [-0.028, -0.018, -0.03]], 0.0125);
+  arm(right, v(0.024, -0.052, 0.045), v(0.17, -0.25, 0.42)); rod(0.003, 0.005, 0.045, 0, -0.032, 0.04, bark, 1.2);
+  const front = new T.Group(); front.position.z = -0.2; stick.add(front);
+  for (let i = 0; i < 4; i++) curl(front, 0.029, 0.0122 - (i === 0 || i === 3 ? 0.001 : 0), -1.7, 1.75, (x, y) => [x, y, -0.036 + i * 0.024]);
+  blob(front, -0.006, -0.033, 0.002, 0.026, 0.02, 0.05, glove); blob(front, -0.022, -0.02, 0.014, 0.015, 0.022, 0.036, glove); blob(front, -0.012, -0.046, 0.004, 0.018, 0.012, 0.034, pad);
+  finger(front, [[-0.026, -0.018, 0.03], [-0.034, 0.002, 0.01], [-0.03, 0.017, -0.018], [-0.022, 0.024, -0.036]], 0.0122);
+  arm(front, v(-0.018, -0.042, 0.03), v(-0.2, -0.36, 0.27));
 }
-const flash = new T.Mesh(new T.SphereGeometry(0.03, 10, 8), new T.MeshBasicMaterial({ color: '#fff0b0' })); flash.position.set(0, 0, -0.6); flash.visible = false; stick.add(flash);
+const flash = new T.Mesh(new T.SphereGeometry(0.03, 10, 8), new T.MeshBasicMaterial({ color: new T.Color('#ffe08a').multiplyScalar(5) })); flash.position.set(0, 0, -0.6); flash.visible = false; stick.add(flash);
+stick.traverse(o => o.layers.set(1));
 const marks = Array.from({ length: 30 }, () => { const m = new T.Mesh(new T.SphereGeometry(0.045, 8, 6), new T.MeshBasicMaterial({ color: '#2a1a1b' })); m.visible = false; scene.add(m); return m; });
 let markN = 0;
 
@@ -151,7 +211,8 @@ addEventListener('mousemove', e => {
 /* ---------- shooting ---------- */
 const ray = new T.Raycaster(); let lastShot = -1e9, follow = false, mode = 'practice', shots = [];
 let shown = 'short', sc = SCENARIOS.short, waves = 0, due = null;   // shown: the layout on screen
-function layout(k) { shown = k; sc = SCENARIOS[k]; for (const [n, q] of Object.entries(sets)) q.g.visible = n === k; }
+function layout(k) { shown = k; sc = SCENARIOS[k]; for (const [n, q] of Object.entries(sets)) q.g.visible = n === k;
+  gfx.walls([...sc.walls.map(w => [...w, 3.7]), [0, -21, 40, 0.6, 5.4], [-13, -8, 0.6, 40, 4.4], [13, -8, 0.6, 40, 4.4]]); }
 const clearBots = () => bots.forEach(b => { b.up = b.g.visible = false; b.run = b.seen = null; });
 function wave(px, t) {   // place the next enemies out of the player's sight
   if (cfg.scene === 'mix' && waves % 3 === 0) { const l = Object.keys(SCENARIOS).filter(k => k !== shown); layout(l[Math.floor(Math.random() * l.length)]); }
@@ -251,30 +312,44 @@ function chart(at, r, max, saw) {
 }
 
 /* ---------- menu and flow ---------- */
-let locking = false, played = null;
+let locking = false, played = null, screen = 'title', left = -1e9;
 const canResume = () => mode === 'practice' && shots.length > 0 && played === cfg.scene;
-const label = () => { $('practice').textContent = canResume() ? 'Continue practice' : 'Practice'; };
-function showScenes() {
-  $('scenes').replaceChildren(...[...Object.entries(SCENARIOS), ['mix', MIX]].map(([k, q]) => {
-    const b = document.createElement('button'), n = document.createElement('b'), a = document.createElement('span'); b.type = 'button'; b.id = `sc-${k}`; b.setAttribute('aria-pressed', k === cfg.scene);
-    n.textContent = q.name; a.textContent = q.about; b.append(n, a); if (cfg.bests[k]) { const m = document.createElement('small'); m.textContent = `Best test: ${cfg.bests[k].ok} of 20`; b.append(m); }
-    b.onclick = () => { cfg.scene = k; save(); if (k !== 'mix') layout(k); showScenes(); label(); $(`sc-${k}`).focus(); }; return b;
+const label = () => { $('practiceText').textContent = canResume() ? 'Continue practice' : 'Practice'; };
+const FOCUS = { title: 'play', setup: 'practice', settings: 'back2' };
+function show(n) { screen = n; document.body.dataset.screen = n; $('msg').textContent = ''; $(FOCUS[n]).focus({ preventScroll: true }); size(); }
+function cards(host, list, cur, key, extra) {
+  $(host).replaceChildren(...list.map(([k, q]) => {
+    const b = document.createElement('button'), n = document.createElement('b'); b.type = 'button'; b.id = `${host === 'scenes' ? 'sc' : 'map'}-${k}`; b.setAttribute('aria-pressed', k === cur);
+    if (q.swatch) { const w = document.createElement('i'); w.style.background = `linear-gradient(180deg,${q.swatch[0]} 0 38%,${q.swatch[1]} 38% 72%,${q.swatch[2]} 72%)`; b.append(w); }
+    n.textContent = q.name; b.append(n); if (q.about) { const a = document.createElement('span'); a.textContent = q.about; b.append(a); }
+    if (extra?.(k)) { const m = document.createElement('small'); m.textContent = extra(k); b.append(m); }
+    b.onclick = () => { cfg[key] = k; save(); showScenes(); label(); $(b.id).focus({ preventScroll: true }); }; return b;
   }));
 }
+const pickMap = () => { const l = Object.keys(MAPS).filter(k => k !== onMap); return l[Math.floor(Math.random() * l.length)]; };
+function showScenes() {
+  cards('scenes', [...Object.entries(SCENARIOS), ['mix', MIX]], cfg.scene, 'scene', k => cfg.bests[k] && `Best test: ${cfg.bests[k].ok} of 20`); cards('maps', [...Object.entries(MAPS), ['random', RANDOM]], cfg.map, 'map');
+  layout(cfg.scene === 'mix' ? 'hidden' : cfg.scene); if (cfg.map !== 'random') dress(cfg.map); else if (!onMap) dress(pickMap());
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
 async function start(m) {
   if (locking) return; locking = true; $('msg').textContent = '';
-  try { await $('scene').requestPointerLock({ unadjustedMovement: true }); }
-  catch { try { await $('scene').requestPointerLock(); } catch { $('msg').textContent = 'The mouse was not ready yet. Wait a second and click again.'; locking = false; return; } }
+  for (let n = 0; n < 6 && !document.pointerLockElement; n++) {   // the mouse can't be captured again for about a second after Esc
+    if (n) await wait(350);
+    try { await $('scene').requestPointerLock({ unadjustedMovement: true }); } catch (e) { if (e.name === 'NotSupportedError') try { await $('scene').requestPointerLock(); } catch {} }
+  }
+  if (!document.pointerLockElement) { $('msg').textContent = 'The mouse was not ready. Wait a second and try again.'; locking = false; return; }
   locking = false; if (!document.pointerLockElement) return;
   const resume = m === 'practice' && canResume();
   mode = m; played = cfg.scene; if (!resume) { shots = []; body.x = 0; yaw = pitch = 0; marks.forEach(k => k.visible = false); $('nums').replaceChildren(); $('chart').width = $('chart').width; }
+  if (cfg.map === 'random' && !resume) dress(pickMap());
   body.v = 0; clock = performance.now(); trace = [[clock, 0]]; log = []; peek = null; lastShot = clock; due = null; waves = 0; follow = false;
   if (cfg.scene !== 'mix') layout(cfg.scene); wave(body.x, clock); tally(); say('', '', resume ? '' : cfg.scene === 'mix' ? MIX.about : sc.about);
-  document.activeElement?.blur(); document.body.classList.add('play'); playing = true;
+  document.activeElement?.blur(); document.body.classList.add('play'); playing = true; $('result').hidden = true; size();
 }
 function stop() {
-  if (!playing) return; letGo(); playing = false; document.body.classList.remove('play');
-  label(); showScenes();
+  if (!playing) return; letGo(); playing = false; document.body.classList.remove('play'); left = performance.now();
+  label(); showScenes(); show('setup');
 }
 function finish() {
   const ok = shots.filter(s => s.ok).length, hit = shots.filter(s => s.hit).length, d = avg('delay', shots.filter(s => s.ok));
@@ -284,11 +359,21 @@ function finish() {
   if (!old || ok > old.ok || (ok === old.ok && hit > old.hit)) { cfg.bests[cfg.scene] = { ok, hit }; save(); }
   const el = $('result'), b = document.createElement('b'), p = document.createElement('span'); b.textContent = `${(SCENARIOS[cfg.scene] || MIX).name}: ${ok} of 20 clean stops`;
   p.textContent = `${hit} hit the target.${d ? ` Average time from letting go to a clean shot: ${Math.round(d)} ms.` : ''} ${tip}${old ? ` Your best before this was ${old.ok}.` : ''}`;
-  el.replaceChildren(b, p); el.hidden = false;   stop(); document.exitPointerLock();
+  el.replaceChildren(b, p); stop(); el.hidden = false; document.exitPointerLock();
 }
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) stop(); });
 addEventListener('mousedown', e => { if (playing && e.button === 0) shoot(e.timeStamp); });
 $('practice').onclick = () => start('practice'); $('test').onclick = () => start('test'); $('quit').onclick = () => window.close();
+$('play').onclick = () => show('setup'); $('toSettings').onclick = () => show('settings'); $('back1').onclick = $('back2').onclick = () => show('title');
+addEventListener('keydown', e => {
+  if (playing || locking) return; const el = document.activeElement, field = /INPUT|SELECT/.test(el?.tagName);
+  if (e.key === 'Enter') {
+    if (e.repeat) return e.preventDefault(); if (field) return;
+    if (el?.closest('#scenes,#maps') || (screen !== 'settings' && el?.tagName !== 'BUTTON' && el?.tagName !== 'SUMMARY')) { e.preventDefault(); if (screen === 'title') show('setup'); else start('practice'); }
+  } else if (e.key === 'Escape' && !e.repeat && performance.now() - left > 500) { if (screen !== 'title') show('title'); }
+  else if (/^Arrow/.test(e.key) && !field) { const l = [...document.querySelectorAll(`#${screen} button:not([disabled])`)], i = l.indexOf(el), n = /Down|Right/.test(e.key) ? 1 : -1; e.preventDefault(); l[(i + n + l.length) % l.length]?.focus(); }
+});
+$('gfx').onchange = e => { cfg.gfx = e.target.value; save(); slow = 0; quality(cfg.gfx !== 'low'); };
 
 /* ---------- updates ---------- */
 const tr = window.trainer;
@@ -312,10 +397,18 @@ if (tr) {
 } else $('update').hidden = true;
 
 /* ---------- frame ---------- */
-function size() { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
-addEventListener('resize', size); size(); showCfg(); showScenes(); layout(cfg.scene === 'mix' ? 'hidden' : cfg.scene);
+function size() {
+  renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight;
+  if (!playing && screen === 'setup' && innerWidth > 900) cam.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.29, 0, innerWidth, innerHeight); else cam.clearViewOffset(); cam.updateProjectionMatrix();
+}
+let slow = 0, last = 0, still = '', probe = cfg.frame ? null : [];
+function quality(h) { hq = h; gfx.set(h); $('gfxNote').textContent = cfg.gfx === 'auto' ? h || probe ? 'Using full graphics.' : 'Using fast graphics, because full graphics ran slowly here.' : ''; }
+showCfg(); showScenes(); $('gfx').value = cfg.gfx; quality(cfg.gfx !== 'low' && !probe); show('title'); addEventListener('resize', size);
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function frame() {
-  const now = performance.now(), s = { x: body.x, v: body.v };
+  const now = performance.now(), s = { x: body.x, v: body.v }, dt = now - last; last = now;
+  if (probe) { if (now > 1500) probe.push(dt); if (now > 2700 && probe.length > 20) { cfg.frame = probe.sort((a, b) => a - b)[probe.length >> 1]; save(); probe = null; quality(cfg.gfx !== 'low'); } else if (now > 4000) { probe = null; quality(cfg.gfx !== 'low'); } }   // first run: how fast can this screen go?
+  if (cfg.gfx === 'auto' && hq && !probe && document.hasFocus() && now > 5000 && dt < 2000) { const ok = Math.max(9.5, Math.min(22, (cfg.frame || 16.7) * 1.5)); slow = Math.max(0, slow + (dt > ok ? Math.min(dt, 300) : -1.5 * dt)); if (slow > 1800) quality(false); }   // full graphics must keep up
   if (playing) {
     advance(s, dir(), Math.max(0, now - clock), gun().run, accel());
     if (due != null && now >= due) { due = null; wave(s.x, now); }
@@ -323,10 +416,12 @@ function frame() {
     const f = Math.abs(s.v) / gun().run, fast = f > DEADZONE;
     $('mps').textContent = Math.abs(s.v).toFixed(1); $('fill').style.transform = `scaleX(${f})`; $('speed').classList.toggle('fast', fast); $('state').textContent = fast ? 'Too fast to shoot' : 'Accurate';
     cam.position.set(Math.max(-sc.edge, Math.min(sc.edge, s.x)), EYE, 0); cam.rotation.set(pitch, yaw, 0);
-  } else { cam.position.set(2.1, EYE, 0); cam.rotation.set(0, 0.1, 0); }
-  stick.position.z += (-0.62 - stick.position.z) * 0.25;
-  renderer.render(scene, cam); requestAnimationFrame(frame);
+  } else { const t = calm ? 0 : now / 1000; cam.position.set(2.6 * Math.sin(t * 0.16) + 0.6, 1.75 + 0.05 * Math.sin(t * 0.5), 0.4); cam.rotation.set(0.05, -0.1 * Math.sin(t * 0.16 + 0.5), 0); }
+  stick.visible = playing; stick.position.z += (-0.62 - stick.position.z) * 0.25;
+  if (snow.visible) { const p = snow.geometry.attributes.position, d = Math.min(0.1, dt / 1000); for (let i = 0; i < p.count; i++) { let y = p.getY(i) - d * (0.55 + (i % 5) * 0.09); if (y < 0) y += 8; p.setY(i, y); } p.needsUpdate = true; }
+  const key = onMap + shown + hq + bots.map(b => b.g.visible ? [...b.g.position, b.g.rotation.x, b.g.rotation.y, b.g.rotation.z].join() : '').join('|'); if (key !== still) { still = key; renderer.shadowMap.needsUpdate = true; }   // shadows are only redrawn when something moved
+  gfx.render(now / 1000); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame); tr?.ready();
 
-globalThis.__cst = () => ({ x: cam.position.x, yaw, pitch, scene: shown, bots: bots.filter(b => b.up).map(b => ({ x: b.g.position.x, z: b.g.position.z, seen: b.seen != null })) });   // read-only, for the automated check
+globalThis.__cst = () => ({ x: cam.position.x, yaw, pitch, scene: shown, map: onMap, hq, screen, calls: gfx.calls(), tris: renderer.info.render.triangles, bots: bots.filter(b => b.up).map(b => ({ x: b.g.position.x, z: b.g.position.z, seen: b.seen != null })) });   // read-only, for the automated check

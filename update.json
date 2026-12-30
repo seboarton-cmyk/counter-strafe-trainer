@@ -1,5 +1,5 @@
 {
-  "version": "1.4.0",
+  "version": "1.5.0",
   "shell": 1,
   "files": {
     "fonts/BARLOW-LICENSE.txt": {
@@ -27,20 +27,44 @@
       "size": 18328
     },
     "game.js": {
-      "sha256": "7389dfe429af28023068e520ddbc324f137c50cdaaea98ccb3c73f2134e3ac05",
-      "size": 25933
+      "sha256": "4acc7a7053ef2ee0a985fa76cd3385e295b8332f3a535251ccb776735ff383c7",
+      "size": 37936
+    },
+    "graphics.js": {
+      "sha256": "8d270918370ce1a98c479b961545123410bbcdb3a6dd4c988b4af97e295d4515",
+      "size": 10569
     },
     "icon.png": {
       "sha256": "ed4c942da2bf91fc57380b7119ba1cf9013e901112246963af949f92b0ee00c6",
       "size": 16840
     },
     "index.html": {
-      "sha256": "979f3e0f90566b6146981376581e484362f251a09d6b374fdec377542a69000b",
-      "size": 4557
+      "sha256": "ecd47a34f3b8557e4106ae9bfd7bcb497617f95e53a9d79e8de11e4f75814af0",
+      "size": 5432
+    },
+    "lib/CopyShader.js": {
+      "sha256": "a33057d5ac91c43304c186ac0e8816e62bb2ed471d3a00ff3018dfd5c0389718",
+      "size": 729
     },
     "lib/LICENSE": {
       "sha256": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc",
       "size": 1081
+    },
+    "lib/LuminosityHighPassShader.js": {
+      "sha256": "67d6b27f63dc428f7cdc9a6c83715e603e87cb333639db6ed5a452da16f5cc99",
+      "size": 1540
+    },
+    "lib/Pass.js": {
+      "sha256": "9d4db16199e0a742f289535cd755904e6063cdda114e0a1972ddff082875cb00",
+      "size": 4230
+    },
+    "lib/Reflector.js": {
+      "sha256": "6ab8b5f39002d2ab2f512d9db9a4a9dbdbf78844a027e8dfe7bc96366f6da711",
+      "size": 11183
+    },
+    "lib/UnrealBloomPass.js": {
+      "sha256": "07fa1194bf127a08933e642eb0fd51d059276797f4a402a4f9984de7da0ce08d",
+      "size": 15432
     },
     "lib/three.core.js": {
       "sha256": "d1b39908842386771ba74ea324af1e0e9778f9c3667a95fb2e4bef07038519a7",
@@ -49,6 +73,10 @@
     "lib/three.module.js": {
       "sha256": "39285d39d35cc2200d6f702a4ecdd72289ee905fdc47efee823b3b254221e25d",
       "size": 675006
+    },
+    "maps.js": {
+      "sha256": "629eef1f73063e41117ac5e1ff3e9b8a57fa8864b78095d25a27d9c186bdd779",
+      "size": 21771
     },
     "model.js": {
       "sha256": "ac5472e4ceb193a38483a3e592f078d60ba146321c638d334cc20bdfefd982fb",
@@ -59,11 +87,11 @@
       "size": 3944
     },
     "style.css": {
-      "sha256": "bc69c71f10344ef0406ff10530748cdb1da0971e3f910949e7dadb0c6a1dd71e",
-      "size": 7498
+      "sha256": "2742e128a1b199ef95179c9aaf8d0f2324cd90cc951bf209449087d440412537",
+      "size": 9393
     },
     "version.json": {
-      "sha256": "601d72ee0786aab31d94e76b2476cc481408d50b92094067da906ff716d3e737",
+      "sha256": "c5c9fe01b4c1d3113ee9d39913af59606eac8dfe7c1b86b13114717bc5d8ea8b",
       "size": 23
     }
   }

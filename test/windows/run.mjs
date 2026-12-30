@@ -8,7 +8,7 @@ const check = (n, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}
 const ps = (f, ...a) => { const r = spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(root, 'test/windows', f), ...a], { encoding: 'utf8' }); if (r.status || r.stderr) console.log('ps', r.stderr); return r.stdout.trim(); };
 const shot = n => ps('shot.ps1', path.join(shots, `${n}.png`));
 const input = ev => { const f = path.join(os.tmpdir(), 'ev.txt'); fs.writeFileSync(f, ev.map(e => [...e, 0, 0].slice(0, 4).join(' ')).join('\n')); return ps('input.ps1', f).split(/\r?\n/).map(l => l.split(' ')); };
-const ud = path.join(A, 'counter-strafe-trainer'); const D = 0x20, AK = 0x1e, ESC = 1;
+const ud = path.join(A, 'counter-strafe-trainer'); const D = 0x20, AK = 0x1e, ESC = 1, ENTER = 0x1c;
 const GL = ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 
 // 1. installer
@@ -29,6 +29,7 @@ async function play(label) {
   const { app, p } = await launch(exe); const v = await p.innerText('#ver'); console.log(label, v);
   console.log('gpu', await p.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'), e = g?.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'none'; }));
   await p.evaluate(() => localStorage.clear()); await p.reload(); await w(2500);
+  if (await p.isVisible('#play')) { await p.bringToFront(); input([[0, 'down', ENTER], [60, 'up', ENTER]]); await w(600); check(`${label}: Enter on the title screen opens the setup`, await p.isVisible('#practice')); }
   const box = await p.locator('#practice').boundingBox(), at = await p.evaluate(() => [screenX, screenY, innerWidth, innerHeight, devicePixelRatio]); console.log('window', at.join(' '));
   input([[0, 'at', Math.round(at[0] + box.x + 20), Math.round(at[1] + box.y + 15)], [150, 'press'], [220, 'release']]); await w(1200);
   check(`${label}: a real click starts practice and locks the mouse`, await p.evaluate(() => document.body.className === 'play' && !!document.pointerLockElement));
@@ -55,6 +56,7 @@ fs.cpSync('app', path.join(up, m.version), { recursive: true }); fs.writeFileSyn
 
 // 5. scenarios, real download and swap of an update
 { const { app, p } = await launch(exe); const names = await p.$$eval('#scenes button', l => l.map(b => b.id)); check('all six scenarios are listed', names.length === 6);
+  if (await p.isVisible('#play')) await p.click('#play');
   for (const n of names) { await p.click(`#${n}`); await p.click('#practice'); await w(2200); const s = await p.evaluate(() => [document.body.className, __cst().bots.length, __cst().scene]); check(`scenario ${n}`, s[0] === 'play' && s[1] > 0, s.join(' ')); await p.evaluate(() => document.exitPointerLock()); await w(1500); }
   await app.close(); await w(800); }
 { const hits = [], srv = http.createServer((q, r) => { const u = q.url.split('?')[0]; hits.push(u); try { let b = fs.readFileSync(path.join(root, u)); r.end(b); } catch { r.statusCode = 404; r.end(); } }).listen(8123);
