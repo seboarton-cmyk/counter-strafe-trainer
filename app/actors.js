@@ -137,6 +137,7 @@ export function makeEffects(scene) {
   const fallen = [makeFigure(), makeFigure()].map(f => { f.g.visible = false; f.g.rotation.order = 'YXZ'; scene.add(f.g); return { ...f, t: 0 }; }); let fk = 0;
   return {
     impact(at, normal, colour) { const o = marks[mk++ % marks.length]; o.position.copy(at).addScaledVector(normal, 0.007); o.lookAt(at.clone().add(normal)); o.visible = true; burst(at, normal, { colors: ['#ffd38a', '#ff9a45'], count: 7, speed: 3.6, spread: 0.7, life: 0.28, size: 0.012, k: 3 }); burst(at, normal, { colors: [colour, '#b9a68d'], count: 9, speed: 1.5, spread: 0.6, life: 0.5, size: 0.025 }); },
+    pop(at) { burst(at, V(0, 0, 0.6), { colors: ['#ff5140', '#ffb09a', '#ffffff'], count: 16, speed: 2.4, spread: 1, life: 0.32, size: 0.026, k: 2 }); },
     tracer(a, b) { const d = b.clone().sub(a), l = d.length(); if (l < 0.5) return; beam.position.copy(a).addScaledVector(d, 0.5); beam.quaternion.setFromUnitVectors(UP, d.normalize()); beam.scale.y = l; beam.visible = true; ray = 1; },
     kill(from, at, head) { const f = fallen[fk++ % 2]; f.g.position.copy(from.position); f.g.rotation.set(0, from.rotation.y, 0); f.g.scale.setScalar(1); f.g.visible = true; f.t = 0.001; burst(at, V(0, 0.3, 0.8), { colors: ['#ff5a36', '#ffd0a0', '#ffffff'], count: head ? 42 : 24, speed: head ? 3.4 : 2.6, spread: 0.9, life: 0.55, size: 0.024, k: 2.4 }); },
     clear() { marks.forEach(o => o.visible = false); fallen.forEach(f => { f.g.visible = false; f.t = 0; }); },

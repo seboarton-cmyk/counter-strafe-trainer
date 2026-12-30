@@ -16,6 +16,10 @@ export const SCENARIOS = {
   peekers: { name: 'They peek you', about: 'Keep strafing. Someone steps out, then goes back.', edge: 6, count: 1, wait: [500, 1700], stay: 1100,
     walls: [[-8, -14, 2.4, 0.5], [-2.7, -14, 2.4, 0.5], [2.7, -14, 2.4, 0.5], [8, -14, 2.4, 0.5]], out: 2.1 },
 };
+// Aim only: three of nine targets are lit, and each hit lights another. Shots always go where you point.
+export const GRID = { name: 'Aim grid', about: 'A 3 by 3 grid of targets. Each hit lights a new one. Pure aim, no strafing.', edge: 0, count: 0, walls: [], spots: [], lit: 3, seconds: 60, z: -8, y: 1.72, gap: 0.92, r: 0.21 };
+// The next target: never one that is lit, and never the one just hit.
+export function nextCell(lit, last, rnd = Math.random) { const l = Array.from({ length: 9 }, (_, i) => i).filter(i => !lit.includes(i) && i !== last); return l[Math.floor(rnd() * l.length)]; }
 export const MIX = { name: 'Mix', about: 'The layout changes every three targets.' };
 
 // Does a tall wall block the line from the player at (px, 0) to (x, z)?

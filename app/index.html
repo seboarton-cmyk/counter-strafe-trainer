@@ -5,7 +5,7 @@
 <canvas id="scene"></canvas>
 <div id="cross" class="cross"><i></i><i></i><i></i><i></i><i></i></div>
 <section id="hud">
-  <div id="tally"><div><span>Clean stops</span><b id="score"></b></div><div><span>Shots</span><b id="count">0</b></div><div><span>Let go to shot</span><b id="pace">0 ms</b></div><div><span>Frame rate</span><b id="fps">0 fps</b></div><div id="dots"></div></div>
+  <div id="tally"><div><span id="tl0">Clean stops</span><b id="score"></b></div><div><span id="tl1">Shots</span><b id="count">0</b></div><div><span id="tl2">Let go to shot</span><b id="pace">0 ms</b></div><div><span>Frame rate</span><b id="fps">0 fps</b></div><div id="dots"></div></div>
   <div id="verdict"><strong></strong><span></span></div>
   <div id="last"><canvas id="chart"></canvas><dl id="nums"></dl></div>
   <div id="move"><div id="keys"><kbd id="kW">W</kbd><kbd id="kA">A</kbd><kbd id="kS">S</kbd><kbd id="kD">D</kbd></div>
@@ -24,19 +24,19 @@
   <section id="setup">
     <div class="side"><h2>Scenarios</h2><div id="scenes" role="group" aria-label="Scenario"></div></div>
     <div id="mapRow"><h2>Map</h2><div id="maps" role="group" aria-label="Map"></div></div>
-    <div class="side" id="info"><h2 id="infoName"></h2><p id="infoAbout"></p><dl id="infoStats" class="tiles"></dl><h3>Clean stops in your last tests</h3><div id="infoPlot" class="plot"></div>
+    <div class="side" id="info"><h2 id="infoName"></h2><p id="infoAbout"></p><dl id="infoStats" class="tiles"></dl><h3 id="infoPlotName">Clean stops in your last tests</h3><div id="infoPlot" class="plot"></div>
       <div class="go"><p id="msg" role="status"></p><button id="practice" class="main" type="button"><span id="practiceText">Practice</span><kbd>Enter</kbd></button><button id="test" type="button">20-shot test</button>
-      <p class="hint">Strafe with A or D, let go, tap the opposite key, and click once you have stopped. W and S also move, Shift walks, and Esc brings you back here.</p></div></div>
+      <p class="hint" id="how">Strafe with A or D, let go, tap the opposite key, and click once you have stopped. W and S also move, Shift walks, and Esc brings you back here.</p></div></div>
   </section>
   <section id="results"><div class="page">
     <div class="head"><div><p id="resName"></p><h2 id="resScore"></h2><p id="resBest"></p></div><div class="row"><button id="again" class="main" type="button">Test again<kbd>Enter</kbd></button><button id="toPractice" type="button">Practice</button><button id="toSetup" type="button">Scenarios</button></div></div>
     <dl id="resStats" class="tiles"></dl>
-    <div class="two"><div><h3>Time from letting go to each shot, in ms</h3><p class="key"><i class="k-ok"></i>Clean stop <i class="k-bad"></i>Not clean</p><div id="resPlot" class="plot tall"></div></div><div><h3>What went wrong</h3><div id="resWhy"></div><p id="result"></p></div></div>
+    <div class="two"><div><h3 id="resPlotName">Time from letting go to each shot, in ms</h3><p class="key"><i class="k-ok"></i>Clean stop <i class="k-bad"></i>Not clean</p><div id="resPlot" class="plot tall"></div></div><div><h3 id="resWhyName">What went wrong</h3><div id="resWhy"></div><p id="result"></p></div></div>
   </div></section>
   <section id="progress"><div class="page">
     <div class="head"><h2>Progress</h2><label>Scenario <select id="proScene"></select></label></div>
-    <dl id="proStats" class="tiles"></dl><p id="proNone">Finish a 20-shot test and it shows up here.</p>
-    <div class="two" id="proPlots"><div><h3>Clean stops per test, out of 20</h3><div id="proOk" class="plot tall"></div></div><div><h3>Average time from letting go to a clean shot, in ms</h3><div id="proMs" class="plot tall"></div></div></div>
+    <dl id="proStats" class="tiles"></dl><p id="proNone">Finish a test and it shows up here.</p>
+    <div class="two" id="proPlots"><div><h3 id="proOkName">Clean stops per test, out of 20</h3><div id="proOk" class="plot tall"></div></div><div><h3 id="proMsName">Average time from letting go to a clean shot, in ms</h3><div id="proMs" class="plot tall"></div></div></div>
     <table id="proTable"><thead><tr><th>When</th><th>Scenario</th><th>Clean stops</th><th>Hits</th><th>Let go to shot</th><th>Key swap gap</th></tr></thead><tbody></tbody></table>
   </div></section>
   <section id="settings"><div class="page"><h2>Settings</h2>

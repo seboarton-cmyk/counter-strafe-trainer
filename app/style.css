@@ -62,3 +62,6 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;margin-top:1.4rem}fie
 #crossRow{display:grid;grid-template-columns:9rem 1fr;gap:1.3rem}#crossView{position:relative;min-height:9rem;background:#8f6a4c;border-radius:.25rem}#crossView .cross{position:absolute;left:50%;top:50%}#crossCol{display:flex;gap:.5rem;margin-bottom:.9rem}#crossCol button{width:2rem;height:2rem;min-height:0;padding:0;border:2px solid #47515e;border-radius:50%}#crossCol [aria-pressed=true]{box-shadow:0 0 0 2px var(--raise),0 0 0 4px #fff}
 details{margin-top:1.4rem;padding:1rem 1.4rem;background:var(--raise);border-radius:.3rem}summary{font-weight:600;cursor:pointer}ul{padding-left:1.2rem;margin-top:.7rem;max-width:62rem}li{margin-bottom:.5rem;color:#d3d9df}
 @media(max-width:1000px){#maps{grid-template-columns:repeat(4,1fr)}.two,#proPlots,form{grid-template-columns:1fr}}
+.aim #move,.aim #last,.aim .key{display:none!important}.aim #dots{display:block;height:4px;background:rgba(255,255,255,.2)}.aim #dots i{display:block;background:var(--good);transform-origin:left}
+*{scrollbar-color:#47515e transparent;scrollbar-width:thin}
+#scenes{gap:.15rem}#scenes button{padding:.5rem .8rem}

@@ -32,7 +32,7 @@ async function play(label) {
   if (await p.isVisible('#play')) { await p.bringToFront(); input([[0, 'down', ENTER], [60, 'up', ENTER]]); await w(600); check(`${label}: Enter on the title screen opens the setup`, await p.isVisible('#practice')); }
   const box = await p.locator('#practice').boundingBox(), at = await p.evaluate(() => [screenX, screenY, innerWidth, innerHeight, devicePixelRatio]); console.log('window', at.join(' '));
   input([[0, 'at', Math.round(at[0] + box.x + 20), Math.round(at[1] + box.y + 15)], [150, 'press'], [220, 'release']]); await w(1200);
-  check(`${label}: a real click starts practice and locks the mouse`, await p.evaluate(() => document.body.className === 'play' && !!document.pointerLockElement));
+  check(`${label}: a real click starts practice and locks the mouse`, await p.evaluate(() => document.body.classList.contains('play') && !!document.pointerLockElement));
   const read = async () => ({ v: (await p.innerText('#verdict')).replace(/\n/g, ' | '), n: (await p.innerText('#nums')).replace(/\n/g, ' ') });
   const ms = (n, k) => Number((n.match(new RegExp(`(-?\\d+) ms ${k}`)) || n.match(new RegExp(`${k} (-?\\d+) ms`)) || [])[1]);
   const y0 = await p.evaluate(() => __cst().yaw); input(Array.from({ length: 50 }, (_, i) => [i * 8, 'move', 10, 0])); await w(200);
@@ -55,9 +55,9 @@ const m = JSON.parse(fs.readFileSync('update.json')), up = path.join(ud, 'update
 fs.cpSync('app', path.join(up, m.version), { recursive: true }); fs.writeFileSync(path.join(up, 'current.json'), JSON.stringify(m)); await play(`updated-${m.version}`);
 
 // 5. scenarios, real download and swap of an update
-{ const { app, p } = await launch(exe); const names = await p.$$eval('#scenes button', l => l.map(b => b.id)); check('all six scenarios are listed', names.length === 6);
+{ const { app, p } = await launch(exe); const names = await p.$$eval('#scenes button', l => l.map(b => b.id)); check('all seven scenarios are listed', names.length === 7);
   if (await p.isVisible('#play')) await p.click('#play');
-  for (const n of names) { await p.click(`#${n}`); await p.click('#practice'); await w(2200); const s = await p.evaluate(() => [document.body.className, __cst().bots.length, __cst().scene]); check(`scenario ${n}`, s[0] === 'play' && s[1] > 0, s.join(' ')); await p.evaluate(() => document.exitPointerLock()); await w(1500); }
+  for (const n of names) { await p.click(`#${n}`); await p.click('#practice'); await w(2200); const s = await p.evaluate(() => [document.body.classList.contains('play') ? 'play' : '', __cst().bots.length + __cst().targets.length, __cst().scene]); check(`scenario ${n}`, s[0] === 'play' && s[1] > 0, s.join(' ')); await p.evaluate(() => document.exitPointerLock()); await w(1500); }
   await app.close(); await w(800); }
 { const hits = [], srv = http.createServer((q, r) => { const u = q.url.split('?')[0]; hits.push(u); try { let b = fs.readFileSync(path.join(root, u)); r.end(b); } catch { r.statusCode = 404; r.end(); } }).listen(8123);
   const old = path.join(os.tmpdir(), 'old'); for (const d of ['app', 'shell', 'package.json']) fs.cpSync(d, path.join(old, d), { recursive: true });

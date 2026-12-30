@@ -1,10 +1,10 @@
 {
-  "version": "1.8.0",
+  "version": "1.9.0",
   "shell": 1,
   "files": {
     "actors.js": {
-      "sha256": "4e1204da6b88bacd9acbe5f6ce1ccbb3ce189077ba0552526f36af78251328d2",
-      "size": 27957
+      "sha256": "d5bfd05d5687cc8c00d413941be87b57519ecb64190bdd56eb8683c9d88a2dcf",
+      "size": 28111
     },
     "bake.js": {
       "sha256": "918d13a4942fa0caa5b3348dce0e4c9fcdbbe069914c7b6f25984a1987af525f",
@@ -35,8 +35,8 @@
       "size": 18328
     },
     "game.js": {
-      "sha256": "59f2a76ae92756da620ecce101427ab6d2a8581c865427a2994126d115972eb6",
-      "size": 43846
+      "sha256": "b5193cce0d96ebfea96a8798bb739ea091ebb2b82f15dbde477a879b0c25d8b6",
+      "size": 51823
     },
     "graphics.js": {
       "sha256": "f87872b5b74bf3767a616afc91ed8db433089555973dfffe5966e8de13a6d256",
@@ -75,8 +75,8 @@
       "size": 9426
     },
     "index.html": {
-      "sha256": "8853118dbd668d0b28986f121950d4e8fc6ad375630dd9ba8893fcf80e492c07",
-      "size": 8276
+      "sha256": "6e52213e497f72d05368826d6766ee8e892b75e65114369febda52fe0cd68e45",
+      "size": 8385
     },
     "lib/CopyShader.js": {
       "sha256": "a33057d5ac91c43304c186ac0e8816e62bb2ed471d3a00ff3018dfd5c0389718",
@@ -119,19 +119,19 @@
       "size": 5177
     },
     "scenarios.js": {
-      "sha256": "fb5fa509b01b02d35b707e6fb8fb001cd3553a5a46c31544339810a6644645bf",
-      "size": 4024
+      "sha256": "5d8d6f43535c9345768bc299744becc9a1bb3f74cca1c13669b3533a028178d6",
+      "size": 4620
     },
     "stats.js": {
       "sha256": "d9a19ea234ac4ec15365962f5dcbb98392b6e6fa3b22c15f9813455204b4b315",
       "size": 4027
     },
     "style.css": {
-      "sha256": "f9ada13a763dd6703840458a5098ad3eb9617c4e56b8d337e2913d5b2d29c47d",
-      "size": 13202
+      "sha256": "cd0a901cd6e76cb386701aa771fc2788f02bca2c8323bf38a7a1088d35436a7c",
+      "size": 13513
     },
     "version.json": {
-      "sha256": "5c5c922803471976147fd019a9c2cefec821a5229da80295ff6ed62efe092781",
+      "sha256": "d9a153bb662fa45537feb7c52c718852a71eaedc1ce264165d1e1d9e3db7662b",
       "size": 23
     }
   }
