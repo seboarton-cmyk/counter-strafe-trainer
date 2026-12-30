@@ -3,7 +3,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
 <link rel="stylesheet" href="style.css"></head><body>
 <canvas id="scene"></canvas>
-<div id="cross"><i></i><i></i><i></i><i></i></div>
+<div id="cross" class="cross"><i></i><i></i><i></i><i></i><i></i></div>
 <section id="hud">
   <div id="verdict"><strong></strong><span></span></div>
   <div id="last"><h2>Last strafe</h2><canvas id="chart"></canvas><dl id="nums"></dl></div>
@@ -15,7 +15,8 @@
   <div class="card">
     <div class="left">
       <h1>Counter strafe trainer</h1>
-      <p id="intro">Peek out from the pillar with A or D. Let go, tap the opposite key, and click once you have stopped. The next target is always on the other side.</p>
+      <p id="intro">Strafe with A or D, let go, tap the opposite key, and click once you have stopped.</p>
+      <div id="scenes" role="group" aria-label="Scenario"></div>
       <div id="result" hidden></div>
       <div class="row"><button id="practice" class="main">Practice</button><button id="test">20-shot test</button><button id="quit" class="quiet">Quit</button></div>
       <p class="hint">Esc brings you back here. F11 switches full screen.</p>
@@ -23,17 +24,22 @@
       <div id="update"><span id="ver"></span><button id="upBtn" class="quiet" type="button">Check for updates</button><span id="upMsg" role="status"></span></div>
     </div>
     <form class="right">
-      <label for="gun">Gun</label><select id="gun"><option value="phantom">Phantom, 5.4 m/s</option><option value="vandal">Vandal, 5.4 m/s</option><option value="classic">Classic, 5.73 m/s</option></select>
+      <label for="gun">Weapon speed</label><select id="gun"><option value="phantom">Rifle, 5.4 m/s</option><option value="vandal">Rifle, slower fire, 5.4 m/s</option><option value="classic">Pistol, 5.73 m/s</option></select>
       <label for="sens">Valorant sensitivity</label><input id="sens" type="number" min="0.01" max="10" step="0.01">
+      <span class="lab">Crosshair</span>
+      <div id="crossRow"><div id="crossView"><div class="cross"><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div><div id="crossCol" role="group" aria-label="Crosshair colour"></div>
+        <label for="crossSize">Size</label><input id="crossSize" type="range" min="3" max="16" step="1">
+        <label class="tick"><input id="crossDot" type="checkbox"> Centre dot</label></div></div>
       <label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.05">
       <label for="build">Time to reach full speed: <output id="buildOut"></output></label><input id="build" type="range" min="140" max="400" step="4">
       <button id="reset" class="quiet" type="button">Reset to 264 ms</button>
     </form>
     <details><summary>Which numbers are from Valorant?</summary>
       <ul>
-        <li><b>From Valorant's wiki and patch notes:</b> run speed, fire rate and first-shot spread for each gun, and being accurate below 27.5% of run speed (patch 3.0).</li>
+        <li><b>From Valorant's wiki and patch notes:</b> run speed, fire rate and first-shot spread (the rifles use the Phantom's and Vandal's numbers, the pistol the Classic's), and being accurate below 27.5% of run speed (patch 3.0).</li>
         <li><b>From a Riot developer's 2020 Phantom test, reported second-hand:</b> after a counter strafe you are at 25% speed in 104 ms and stopped in 160 ms. Just letting go takes 110 ms and 170 ms. Riot called these approximate.</li>
-        <li><b>Estimates:</b> the time to build up to full speed, because no published figure turned up. The 264 ms start value assumes Valorant keeps its game engine's default. Slide it until it feels like your game. Stopping with the Classic, and how far shots spread between walking and running, are estimates too.</li>
+        <li><b>Estimates:</b> the time to build up to full speed, because no published figure turned up. The 264 ms start value assumes Valorant keeps its game engine's default. Slide it until it feels like your game. Stopping with the pistol, and how far shots spread between walking and running, are estimates too. The scenario layouts are made up for practice, not copied from Valorant maps.</li>
         <li><b>View and mouse:</b> sensitivity uses Valorant's 0.07 degrees per mouse count, as listed by sensitivity converters. The 103 degree view is the commonly quoted figure, not one checked against Riot.</li>
       </ul></details>
     <p class="copy">Copyright © 2026 seboarton-cmyk. All rights reserved. Unofficial, not connected to Riot Games.</p>

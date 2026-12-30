@@ -1,6 +1,6 @@
 # Counter Strafe Trainer
 
-A Windows app for practising counter strafing. Peek from the pillar with A or D, stop, and shoot. Each shot is timed in milliseconds. It is an unofficial fan project and is not connected to Riot Games.
+A Windows app for practising counter strafing. Strafe with A or D, stop, and shoot. Scenarios cover short and long peeks, hidden spots, two enemies, enemies who peek you, and a mix. Each shot is timed in milliseconds. It is an unofficial fan project and is not connected to Riot Games.
 
 ## Install
 

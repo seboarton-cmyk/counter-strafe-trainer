@@ -1,5 +1,6 @@
 import * as T from './lib/three.module.js';
 import { advance, timeTo, judge, DEADZONE } from './model.js';
+import { SCENARIOS, MIX, pick, headShows } from './scenarios.js';
 const $ = i => document.getElementById(i);
 
 /* ---------- settings ---------- */
@@ -9,13 +10,25 @@ const GUNS = {   // run speed m/s, shots per second, first-shot spread in degree
   classic: { run: 5.73, rate: 6.75, spread: 0.4, walk: 1.1, sprint: 2.3 },
 };
 const YAW = 0.07;                      // Valorant: degrees per mouse count at sensitivity 1
-const DEF = { gun: 'phantom', sens: 0.4, vol: 0.5, build: 264, best: null };
+const DEF = { gun: 'phantom', sens: 0.4, vol: 0.5, build: 264, scene: 'short', bests: {}, cross: 'white', size: 6, dot: false };
+const CROSS = { white: '#ffffff', green: '#3dff6e', cyan: '#35f3ff', yellow: '#fff23d', pink: '#ff5ad1' };
 let cfg = { ...DEF };
 try { cfg = { ...DEF, ...JSON.parse(localStorage.getItem('cst') || '{}') }; } catch {}
+if (cfg.best) { cfg.bests = { short: cfg.best, ...cfg.bests }; delete cfg.best; }   // saved by version 1.1
+if (cfg.scene !== 'mix' && !SCENARIOS[cfg.scene]) cfg.scene = 'short';
+if (!CROSS[cfg.cross]) cfg.cross = DEF.cross;
 if (!GUNS[cfg.gun]) cfg.gun = DEF.gun;
 const save = () => { try { localStorage.setItem('cst', JSON.stringify(cfg)); } catch {} };
 const gun = () => GUNS[cfg.gun];
 const accel = () => 5.4 / (cfg.build / 1000);
+function showCross() {
+  $('crossSize').value = cfg.size; $('crossDot').checked = cfg.dot;
+  document.querySelectorAll('.cross').forEach(c => { c.style.color = CROSS[cfg.cross]; c.style.setProperty('--n', `${cfg.size}px`); c.classList.toggle('dot', cfg.dot); });
+  $('crossCol').replaceChildren(...Object.entries(CROSS).map(([k, v]) => { const b = document.createElement('button'); b.type = 'button'; b.id = `cc-${k}`; b.style.background = v; b.setAttribute('aria-label', `${k} crosshair`); b.setAttribute('aria-pressed', k === cfg.cross); b.onclick = () => { cfg.cross = k; save(); showCross(); $(`cc-${k}`).focus(); }; return b; }));
+}
+$('crossSize').oninput = e => { cfg.size = +e.target.value; save(); showCross(); };
+$('crossDot').onchange = e => { cfg.dot = e.target.checked; save(); showCross(); };
+showCross();
 function showCfg() {
   $('gun').value = cfg.gun; $('sens').value = cfg.sens; $('vol').value = cfg.vol;
   $('build').value = cfg.build; $('buildOut').textContent = `${cfg.build} ms`;
@@ -42,29 +55,42 @@ function box(w, h, d, x, y, z, c, parent = scene) {
   const m = new T.Mesh(new T.BoxGeometry(w, h, d), typeof c === 'string' ? mat(c) : c);
   m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m;
 }
-const EYE = 1.6, PZ = -6, BZ = -16, NEAR = PZ / BZ, PW = 0.8, EDGE = 6;
-const solid = [];
+const EYE = 1.6, solid = [];
 solid.push(box(40, 0.2, 40, 0, -0.1, -8, '#d8b88a'));
 solid.push(box(40, 5, 0.6, 0, 2.5, -21, '#e8c99c'), box(40, 0.5, 0.9, 0, 5.1, -21, '#b5573f'));
 for (const s of [-1, 1]) solid.push(box(0.6, 4, 40, s * 13, 2, -8, '#dcb98b'), box(0.9, 0.45, 40, s * 13, 4.1, -8, '#b5573f'));
-solid.push(box(PW * 2, 3.4, 0.7, 0, 1.7, PZ, '#b5573f'), box(PW * 2 + 0.2, 0.3, 0.9, 0, 0.15, PZ, '#7f3a30'), box(PW * 2 + 0.2, 0.25, 0.9, 0, 3.5, PZ, '#7f3a30'));
 for (let x = -9; x <= 9; x += 3) solid.push(box(0.5, 5, 0.3, x, 2.5, -20.6, '#d9b27f'));
-for (const [x, z, s] of [[-10.5, -14, 1.5], [-9.3, -15.6, 1.1], [10.4, -12, 1.6], [10.9, -14.2, 1.1]]) solid.push(box(s, s, s, x, s / 2, z, '#3f7f80'));
 for (let x = -12; x <= 12; x += 2) box(0.05, 0.012, 34, x, 0.002, -5, '#c5a271').castShadow = false;  // floor lines make speed readable
 for (let z = -18; z <= 4; z += 2) box(26, 0.012, 0.05, 0, 0.002, z, '#c5a271').castShadow = false;
 
-const bot = new T.Group(); scene.add(bot);
-const shell = mat('#f3ead9', 0.5), dark = mat('#38444c', 0.6), red = mat('#e63946', 0.5), hitParts = [];
-const cyl = (a, b, h, x, y, m) => { const o = new T.Mesh(new T.CylinderGeometry(a, b, h, 20), m); o.position.set(x, y, 0); o.castShadow = true; bot.add(o); return o; };
-const head = new T.Mesh(new T.SphereGeometry(0.14, 24, 18), shell); head.position.y = 1.6; head.castShadow = true; bot.add(head);
-box(0.2, 0.06, 0.04, 0, 1.62, 0.125, red, bot);
-hitParts.push(head, cyl(0.24, 0.17, 0.52, 0, 1.17, red), cyl(0.16, 0.14, 0.2, 0, 0.83, dark), cyl(0.09, 0.07, 0.75, -0.1, 0.38, dark), cyl(0.09, 0.07, 0.75, 0.1, 0.38, dark));
-cyl(0.06, 0.06, 0.12, 0, 1.44, dark); for (const s of [-1, 1]) { const a = cyl(0.055, 0.05, 0.55, s * 0.3, 1.13, dark); a.rotation.z = s * 0.14; }
+// walls and crates of each scenario, shown one set at a time
+const sets = {};
+for (const [k, sc] of Object.entries(SCENARIOS)) {
+  const g = new T.Group(), hit = []; g.visible = false; scene.add(g);
+  for (const [x, z, w, d] of sc.walls) hit.push(box(w, 3.4, d, x, 1.7, z, '#b5573f', g), box(w + 0.2, 0.3, d + 0.2, x, 0.15, z, '#7f3a30', g), box(w + 0.2, 0.25, d + 0.2, x, 3.5, z, '#7f3a30', g));
+  for (const [x, z, w, d, h] of sc.low || []) hit.push(box(w, h, d, x, h / 2, z, '#3f7f80', g));
+  sets[k] = { g, hit };
+}
+const shell = mat('#f3ead9', 0.5), dark = mat('#38444c', 0.6), red = mat('#e63946', 0.5);
+function makeBot() {
+  const g = new T.Group(); scene.add(g); g.visible = false;
+  const cyl = (a, b, h, x, y, m) => { const o = new T.Mesh(new T.CylinderGeometry(a, b, h, 20), m); o.position.set(x, y, 0); o.castShadow = true; g.add(o); return o; };
+  const head = new T.Mesh(new T.SphereGeometry(0.14, 24, 18), shell); head.position.y = 1.6; head.castShadow = true; g.add(head);
+  box(0.2, 0.06, 0.04, 0, 1.62, 0.125, red, g);
+  const parts = [head, cyl(0.24, 0.17, 0.52, 0, 1.17, red), cyl(0.16, 0.14, 0.2, 0, 0.83, dark), cyl(0.09, 0.07, 0.75, -0.1, 0.38, dark), cyl(0.09, 0.07, 0.75, 0.1, 0.38, dark)];
+  cyl(0.06, 0.06, 0.12, 0, 1.44, dark); for (const s of [-1, 1]) { const a = cyl(0.055, 0.05, 0.55, s * 0.3, 1.13, dark); a.rotation.z = s * 0.14; }
+  return { g, head, parts, up: false, seen: null, run: null };
+}
+const bots = [makeBot(), makeBot()];
 
-const rifle = new T.Group(); cam.add(rifle); rifle.position.set(0.2, -0.19, -0.62); rifle.scale.setScalar(0.8);
-const steel = mat('#2f2a30', 0.45);
-for (const a of [[0.055, 0.085, 0.42, 0, 0, 0, steel], [0.03, 0.03, 0.34, 0, 0.012, -0.36, steel], [0.045, 0.16, 0.07, 0, -0.1, -0.05, red], [0.045, 0.12, 0.05, 0, -0.09, 0.14, steel], [0.03, 0.035, 0.1, 0, 0.06, 0.02, red]]) box(...a, rifle).castShadow = false;
-const flash = new T.Mesh(new T.SphereGeometry(0.05, 10, 8), new T.MeshBasicMaterial({ color: '#fff0b0' })); flash.position.set(0, 0.012, -0.56); flash.visible = false; rifle.add(flash);
+const stick = new T.Group(); cam.add(stick); stick.position.set(0.2, -0.19, -0.62); stick.scale.setScalar(0.8);
+{ // a plain wooden stick, pointing where you look
+  const wood = mat('#8a5a34', 0.85), bark = mat('#6b4226', 0.9);
+  const rod = (a, b, l, x, y, z, m, tilt = 0) => { const o = new T.Mesh(new T.CylinderGeometry(a, b, l, 9), m); o.rotation.set(-Math.PI / 2 + tilt, 0, 0); o.position.set(x, y, z); stick.add(o); return o; };
+  rod(0.013, 0.021, 0.8, 0, 0, -0.18, wood); for (const z of [0.1, -0.12, -0.36]) rod(0.021, 0.023, 0.025, 0, 0, z, bark);
+  rod(0.004, 0.009, 0.09, 0, 0.03, -0.27, bark, 0.8);
+}
+const flash = new T.Mesh(new T.SphereGeometry(0.03, 10, 8), new T.MeshBasicMaterial({ color: '#fff0b0' })); flash.position.set(0, 0, -0.6); flash.visible = false; stick.add(flash);
 const marks = Array.from({ length: 30 }, () => { const m = new T.Mesh(new T.SphereGeometry(0.045, 8, 6), new T.MeshBasicMaterial({ color: '#2a1a1b' })); m.visible = false; scene.add(m); return m; });
 let markN = 0;
 
@@ -96,7 +122,7 @@ function advTo(t) {
     if (b >= fast && (!peek || peek.strafe !== Math.sign(v)) && dir() === Math.sign(v)) peek = newPeek(Math.sign(v));
     trace.push([nt, v]); pt = nt; pv = v;
   });
-  if (Math.abs(body.x) > EDGE) { body.x = Math.sign(body.x) * EDGE; body.v = 0; }
+  if (Math.abs(body.x) > sc.edge) { body.x = Math.sign(body.x) * sc.edge; body.v = 0; if (peek) peek.accurateAt ??= t; }
   clock = t; trace.push([t, body.v]);
   while (trace.length > 2 && trace[1][0] < t - 3000) trace.shift();
   while (log.length && log[0].up && log[0].up < t - 3000) log.shift();
@@ -122,10 +148,35 @@ addEventListener('mousemove', e => {
 });
 
 /* ---------- shooting ---------- */
-const ray = new T.Raycaster(); let lastShot = -1e9, respawn = 0, mode = 'practice', shots = [];
-function place(px = body.x) {   // put the bot where the pillar hides it from the player's current side
-  const s = px >= 0 ? 1 : -1, u = s * (0.25 + Math.random() * 0.4);
-  bot.position.set(Math.max(-9, Math.min(9, (u - (1 - NEAR) * px) / NEAR)), 0, BZ); bot.visible = true;
+const ray = new T.Raycaster(); let lastShot = -1e9, mode = 'practice', shots = [];
+let shown = 'short', sc = SCENARIOS.short, waves = 0, due = null;   // shown: the layout on screen
+function layout(k) { shown = k; sc = SCENARIOS[k]; for (const [n, q] of Object.entries(sets)) q.g.visible = n === k; }
+const clearBots = () => bots.forEach(b => { b.up = b.g.visible = false; b.run = b.seen = null; });
+function wave(px, t) {   // place the next enemies out of the player's sight
+  if (cfg.scene === 'mix' && waves % 3 === 0) { const l = Object.keys(SCENARIOS).filter(k => k !== shown); layout(l[Math.floor(Math.random() * l.length)]); }
+  waves++; clearBots();
+  if (sc.out) {
+    const [x, z] = sc.walls[Math.floor(Math.random() * sc.walls.length)], side = Math.random() < 0.5 ? -1 : 1;
+    const b = bots[0]; b.run = { x0: x, x: x, v: 0, side, t, phase: 'out', goAt: 0, shot: false }; b.g.position.set(x, 0, z - 0.6); b.up = b.g.visible = true;
+  } else {
+    const taken = [];
+    for (let i = 0; i < sc.count; i++) { const p = pick(sc, px, Math.random, taken); if (!p) break; taken.push(p); bots[i].g.position.set(p.x, 0, p.z); bots[i].up = bots[i].g.visible = true; }
+  }
+}
+const pause = () => { const [a, b] = sc.wait || [260, 260]; return a + Math.random() * (b - a); };
+// An enemy that steps out from cover moves by the same rules as the player.
+function moveBot(b, t) {
+  const r = b.run, dt = Math.min(100, t - r.t); r.t = t; if (dt <= 0) return;
+  const far = (r.x - r.x0) * r.side; let d = 0;
+  if (r.phase === 'out') { if (far < sc.out - 0.38) d = r.side; else { r.phase = 'stay'; r.goAt = t + sc.stay; } }
+  else if (r.phase === 'stay') { if (t >= r.goAt) r.phase = 'back'; }
+  else if (far > 0.38) d = -r.side; else if (Math.abs(r.v) < 0.01 || far <= 0.05) { gone(b, t); return; }
+  advance(r, d, dt, 5.4, accel()); b.g.position.x = r.x;
+}
+function gone(b, t) {
+  const shot = b.run.shot; clearBots(); due = t + pause(); if (shot) return;
+  shots.push({ ok: false, hit: false, kind: 'gone' }); say('bad', 'They got away', 'You had about a second. Stop and shoot as soon as they step out.'); tally();
+  if (mode === 'test' && shots.length >= 20) finish();
 }
 function shoot(t) {
   if (t - lastShot < 1000 / gun().rate - 2) return;
@@ -135,16 +186,20 @@ function shoot(t) {
   const d = new T.Vector3(Math.cos(a) * Math.tan(m), Math.sin(a) * Math.tan(m), -1).applyEuler(new T.Euler(pitch, yaw, 0, 'YXZ')).normalize();
   ray.set(new T.Vector3(body.x, EYE, 0), d);
   scene.updateMatrixWorld();
-  const h = ray.intersectObjects(bot.visible ? [...solid, ...hitParts] : solid, false)[0], hit = !!h && hitParts.includes(h.object);
-  sound('shot'); flash.visible = true; setTimeout(() => flash.visible = false, 45); rifle.position.z = -0.57;
+  const live = bots.filter(b => b.up), h = ray.intersectObjects([...solid, ...sets[shown].hit, ...live.flatMap(b => b.parts)], false)[0];
+  const got = h && live.find(b => b.parts.includes(h.object)), hit = !!got, hs = hit && h.object === got.head;
+  const seen = live.map(b => b.seen).filter(v => v != null), first = hit ? got.seen : seen.length ? Math.min(...seen) : null;
+  sound('shot'); flash.visible = true; setTimeout(() => flash.visible = false, 45); stick.position.z = -0.57;
   if (h && !hit) { const k = marks[markN++ % marks.length]; k.position.copy(h.point); k.visible = true; }
-  if (hit) { sound(h.object === head ? 'head' : 'body'); bot.visible = false; respawn = t + 260; }
-  if (peek) grade(t, hit, hit && h.object === head);
+  if (hit) { sound(hs ? 'head' : 'body'); got.up = got.g.visible = false; got.run = null; if (!bots.some(b => b.up)) due = t + pause(); }
+  live.forEach(b => { if (b.run) b.run.shot = true; });
+  if (peek) grade(t, hit, hs, first == null ? null : Math.max(0, t - first));
+  else if (hit) say('', 'Hit, but not counted', 'You need a strafe before each shot.');
   else if (!shots.length) say('', 'Strafe first', 'Hold A or D until you are moving at speed, then stop and shoot.');
 }
 const say = (c, a, b) => { $('verdict').className = c; $('verdict').firstElementChild.textContent = a; $('verdict').lastElementChild.textContent = b; };
 const K = s => s > 0 ? 'D' : 'A';
-function grade(t, hit, hs) {
+function grade(t, hit, hs, saw) {
   const p = peek, S = K(p.strafe), O = K(-p.strafe), max = gun().run;
   const r = judge({ v: body.v, max, strafe: p.strafe, relAt: p.relAt, oppAt: p.oppAt, at: t, accurateAt: p.accurateAt, held: dir() });
   const ms = n => `${Math.round(n)} ms`; let head, txt;
@@ -156,9 +211,10 @@ function grade(t, hit, hs) {
     txt = r.late != null ? `You were accurate ${ms(r.late)} before you clicked. ` : '';
     txt += r.gap == null ? `You didn't tap ${O}.` : r.gap > 30 ? `${O} came ${ms(r.gap)} late.` : r.gap < -30 ? `Both keys were down for ${ms(-r.gap)}.` : 'Good key swap.';
   }
+  if (hit && bots.some(b => b.up)) txt += ' One more to find.';
   say(r.ok ? 'ok' : 'bad', head, txt);
-  shots.push({ ok: r.ok, hit, gap: r.gap, delay: r.delay, late: r.late, kind: r.kind }); peek = null;
-  chart(t, r, max); tally();
+  shots.push({ ok: r.ok, hit, gap: r.gap, delay: r.delay, late: r.late, kind: r.kind, saw }); peek = null;
+  chart(t, r, max, saw); tally();
   if (mode === 'test' && shots.length >= 20) finish();
 }
 const avg = (k, l) => { const a = l.map(s => s[k]).filter(v => v != null); return a.length ? a.reduce((x, y) => x + y) / a.length : null; };
@@ -169,7 +225,7 @@ function tally() {
 }
 
 /* ---------- last strafe chart ---------- */
-function chart(at, r, max) {
+function chart(at, r, max, saw) {
   const c = $('chart'), W = c.width = c.clientWidth, H = c.height = c.clientHeight, x = c.getContext('2d');
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize), lab = rem * 1.6, row = rem * 1.1, base = H - 2 * (row + rem * 0.35) - 4;
   const end = at + 40, start = Math.min(at - 420, (r.delay != null ? at - Math.min(r.delay, 900) : at) - 180), X = t => lab + (t - start) / (end - start) * (W - lab);
@@ -182,36 +238,44 @@ function chart(at, r, max) {
   x.fillStyle = r.ok ? '#7fe0d4' : '#ff5c68'; x.fillRect(X(at) - 1.5, 0, 3, H); x.restore();
   x.fillStyle = '#fff'; x.font = `700 ${rem * 1.1}px Saira`; x.textBaseline = 'middle'; ['A', 'D'].forEach((k, i) => x.fillText(k, 2, base + rem * 0.35 + row / 2 + i * (row + rem * 0.35)));
   const f = v => v == null ? 'None' : `${Math.round(v)} ms`;
-  $('nums').replaceChildren(...[['Key swap gap', f(r.gap)], ['Let go to shot', f(r.delay)], ['Speed at shot', `${Math.round(Math.abs(body.v) / max * 100)}%`]].map(([a, b]) => { const d = document.createElement('div'), t = document.createElement('dt'), v = document.createElement('dd'); t.textContent = a; v.textContent = b; d.append(t, v); return d; }));
+  $('nums').replaceChildren(...[['Key swap gap', f(r.gap)], ['Let go to shot', f(r.delay)], ['Saw them to shot', f(saw)], ['Speed at shot', `${Math.round(Math.abs(body.v) / max * 100)}%`]].map(([a, b]) => { const d = document.createElement('div'), t = document.createElement('dt'), v = document.createElement('dd'); t.textContent = a; v.textContent = b; d.append(t, v); return d; }));
 }
 
 /* ---------- menu and flow ---------- */
-let locking = false;
+let locking = false, played = null;
+const canResume = () => mode === 'practice' && shots.length > 0 && played === cfg.scene;
+const label = () => { $('practice').textContent = canResume() ? 'Continue practice' : 'Practice'; };
+function showScenes() {
+  $('scenes').replaceChildren(...[...Object.entries(SCENARIOS), ['mix', MIX]].map(([k, q]) => {
+    const b = document.createElement('button'), n = document.createElement('b'), a = document.createElement('span'); b.type = 'button'; b.id = `sc-${k}`; b.setAttribute('aria-pressed', k === cfg.scene);
+    n.textContent = q.name; a.textContent = q.about; b.append(n, a); if (cfg.bests[k]) { const m = document.createElement('small'); m.textContent = `Best test: ${cfg.bests[k].ok} of 20`; b.append(m); }
+    b.onclick = () => { cfg.scene = k; save(); if (k !== 'mix') layout(k); showScenes(); label(); $(`sc-${k}`).focus(); }; return b;
+  }));
+}
 async function start(m) {
   if (locking) return; locking = true; $('msg').textContent = '';
   try { await $('scene').requestPointerLock({ unadjustedMovement: true }); }
   catch { try { await $('scene').requestPointerLock(); } catch { $('msg').textContent = 'The mouse was not ready yet. Wait a second and click again.'; locking = false; return; } }
   locking = false; if (!document.pointerLockElement) return;
-  const resume = m === 'practice' && mode === 'practice' && shots.length;
-  mode = m; if (!resume) { shots = []; body.x = 0; yaw = pitch = 0; marks.forEach(k => k.visible = false); $('nums').replaceChildren(); $('chart').width = $('chart').width; }
-  body.v = 0; clock = performance.now(); trace = [[clock, 0]]; log = []; peek = null; lastShot = clock; respawn = 0;
-  place(); tally(); say('', '', resume ? '' : 'Hold A or D to peek past the pillar.');
+  const resume = m === 'practice' && canResume();
+  mode = m; played = cfg.scene; if (!resume) { shots = []; body.x = 0; yaw = pitch = 0; marks.forEach(k => k.visible = false); $('nums').replaceChildren(); $('chart').width = $('chart').width; }
+  body.v = 0; clock = performance.now(); trace = [[clock, 0]]; log = []; peek = null; lastShot = clock; due = null; waves = 0;
+  if (cfg.scene !== 'mix') layout(cfg.scene); wave(body.x, clock); tally(); say('', '', resume ? '' : cfg.scene === 'mix' ? MIX.about : sc.about);
   document.activeElement?.blur(); document.body.classList.add('play'); playing = true;
 }
 function stop() {
   if (!playing) return; letGo(); playing = false; document.body.classList.remove('play');
-  $('practice').textContent = mode === 'practice' && shots.length ? 'Continue practice' : 'Practice';
+  label(); showScenes();
 }
 function finish() {
   const ok = shots.filter(s => s.ok).length, hit = shots.filter(s => s.hit).length, d = avg('delay', shots.filter(s => s.ok));
   const c = {}; shots.forEach(s => { if (!s.ok) c[s.kind] = (c[s.kind] || 0) + 1; });
-  const worst = Object.entries(c).sort((a, b) => b[1] - a[1])[0], old = cfg.best;
-  const tip = !worst ? 'Every stop was clean. Work on clicking sooner.' : { early: 'Most misses were clicks before you had stopped.', overheld: 'Most misses came from holding the second key too long.', running: 'Most misses were shots with the strafe key still down.' }[worst[0]];
-  if (!old || ok > old.ok || (ok === old.ok && hit > old.hit)) { cfg.best = { ok, hit }; save(); }
-  const el = $('result'), b = document.createElement('b'), p = document.createElement('span'); b.textContent = `${ok} of 20 clean stops`;
+  const worst = Object.entries(c).sort((a, b) => b[1] - a[1])[0], old = cfg.bests[cfg.scene];
+  const tip = !worst ? 'Every stop was clean. Work on clicking sooner.' : { early: 'Most misses were clicks before you had stopped.', overheld: 'Most misses came from holding the second key too long.', running: 'Most misses were shots with the strafe key still down.', gone: 'Most misses were enemies who got back to cover.' }[worst[0]];
+  if (!old || ok > old.ok || (ok === old.ok && hit > old.hit)) { cfg.bests[cfg.scene] = { ok, hit }; save(); }
+  const el = $('result'), b = document.createElement('b'), p = document.createElement('span'); b.textContent = `${(SCENARIOS[cfg.scene] || MIX).name}: ${ok} of 20 clean stops`;
   p.textContent = `${hit} hit the target.${d ? ` Average time from letting go to a clean shot: ${Math.round(d)} ms.` : ''} ${tip}${old ? ` Your best before this was ${old.ok}.` : ''}`;
-  el.replaceChildren(b, p); el.hidden = false; $('intro').hidden = true;
-  stop(); document.exitPointerLock();
+  el.replaceChildren(b, p); el.hidden = false;   stop(); document.exitPointerLock();
 }
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) stop(); });
 addEventListener('mousedown', e => { if (playing && e.button === 0) shoot(e.timeStamp); });
@@ -240,19 +304,20 @@ if (tr) {
 
 /* ---------- frame ---------- */
 function size() { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
-addEventListener('resize', size); size(); showCfg(); place();
+addEventListener('resize', size); size(); showCfg(); showScenes(); layout(cfg.scene === 'mix' ? 'hidden' : cfg.scene);
 function frame() {
   const now = performance.now(), s = { x: body.x, v: body.v };
   if (playing) {
     advance(s, dir(), Math.max(0, now - clock), gun().run, accel());
-    if (!bot.visible && now >= respawn) place(s.x);
+    if (due != null && now >= due) { due = null; wave(s.x, now); }
+    for (const b of bots) if (b.up) { if (b.run) moveBot(b, now); if (b.up && b.seen == null && headShows(sc, s.x, b.g.position.x, b.g.position.z)) b.seen = now; }
     const f = Math.abs(s.v) / gun().run, fast = f > DEADZONE;
     $('mps').textContent = Math.abs(s.v).toFixed(1); $('fill').style.transform = `scaleX(${f})`; $('speed').classList.toggle('fast', fast); $('state').textContent = fast ? 'Too fast to shoot' : 'Accurate';
-    cam.position.set(Math.max(-EDGE, Math.min(EDGE, s.x)), EYE, 0); cam.rotation.set(pitch, yaw, 0);
+    cam.position.set(Math.max(-sc.edge, Math.min(sc.edge, s.x)), EYE, 0); cam.rotation.set(pitch, yaw, 0);
   } else { cam.position.set(2.1, EYE, 0); cam.rotation.set(0, 0.1, 0); }
-  rifle.position.z += (-0.62 - rifle.position.z) * 0.25;
+  stick.position.z += (-0.62 - stick.position.z) * 0.25;
   renderer.render(scene, cam); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame); tr?.ready();
 
-globalThis.__cst = () => ({ x: body.x, yaw, pitch, bot: bot.visible ? bot.position.x : null });   // read-only, for the automated check
+globalThis.__cst = () => ({ x: body.x, yaw, pitch, scene: shown, bots: bots.filter(b => b.up).map(b => ({ x: b.g.position.x, z: b.g.position.z, seen: b.seen != null })) });   // read-only, for the automated check

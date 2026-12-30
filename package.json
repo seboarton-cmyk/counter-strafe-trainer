@@ -1,7 +1,7 @@
 {
   "name": "counter-strafe-trainer",
   "productName": "Counter Strafe Trainer",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Counter strafe timing trainer",
   "author": "seboarton-cmyk",
   "main": "shell/main.cjs",
