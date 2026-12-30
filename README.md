@@ -4,7 +4,7 @@ A Windows app for practising counter strafing. Peek from the pillar with A or D,
 
 ## Install
 
-Download `Counter-Strafe-Trainer-Setup.exe` from the Releases page and open it. The app isn't signed, so Windows may ask you to choose "More info", then "Run anyway".
+Open `Counter-Strafe-Trainer-Setup.exe`. It is too big to keep in this repository, so build it with the steps below or get it from the Releases page if one has been published. The app isn't signed, so Windows may ask you to choose "More info", then "Run anyway".
 
 ## Where the numbers come from
 
