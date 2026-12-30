@@ -13,7 +13,7 @@ const $ = i => document.getElementById(i);
 const GUNS = {   // run speed m/s, shots per second, first-shot spread in degrees, added spread while moving too fast
   phantom: { run: 5.4, rate: 11, spread: 0.2, sprint: 6 },
   vandal: { run: 5.4, rate: 9.75, spread: 0.25, sprint: 6 },
-  classic: { run: 5.73, rate: 6.75, spread: 0.4, sprint: 2.3 },
+  classic: { run: 5.4, rate: 4, spread: 0.25, sprint: 3 },
 };
 const YAW = 0.07;                      // Valorant: degrees per mouse count at sensitivity 1
 const DEF = { gun: 'phantom', sens: 0.4, vol: 0.5, build: 264, scene: 'short', map: 'market', gfx: 'auto', blur: true, film: true, hist: [], bests: {}, cross: 'white', size: 6, dot: false, must: true };
@@ -142,15 +142,20 @@ const hands = makeRifle(cam), fx = makeEffects(scene), DUST = { yard: '#e8c99c',
 
 /* ---------- sound ---------- */
 let ac;
+function blast(g, t, vol, parts, hi, lo, len) {   // layers of filtered noise [length, fade, filter, Hz, level, delay] over a falling thump
+  g.gain.value = cfg.vol * vol;
+  for (const [l, pow, type, hz, v, at = 0] of parts) { const n = ac.createBufferSource(), b = ac.createBuffer(1, ac.sampleRate * l, ac.sampleRate), d = b.getChannelData(0), f = ac.createBiquadFilter(), q = ac.createGain(); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** pow; n.buffer = b; f.type = type; f.frequency.value = hz * (0.95 + Math.random() * 0.1); q.gain.value = v; n.connect(f).connect(q).connect(g); n.start(t + at); }
+  const o = ac.createOscillator(), q = ac.createGain(); o.frequency.setValueAtTime(hi, t); o.frequency.exponentialRampToValueAtTime(lo, t + len); q.gain.setValueAtTime(0.9, t); q.gain.exponentialRampToValueAtTime(0.001, t + len + 0.04); o.connect(q).connect(g); o.start(t); o.stop(t + len + 0.06);
+}
 function sound(kind) {
   if (!cfg.vol) return;
   ac ||= new AudioContext(); const t = ac.currentTime, g = ac.createGain(); g.connect(ac.destination);
-  if (kind === 'shot') {
+  if (kind === 'six') {
+    // the six shooter: a deeper, longer bang, then the hammer drawn back and the cylinder clicking into line
+    blast(g, t, 0.75, [[0.1, 4, 'highpass', 1000, 0.6], [0.34, 3.5, 'lowpass', 1150, 1.15], [0.95, 4, 'lowpass', 480, 0.5, 0.03], [0.014, 3, 'bandpass', 2600, 0.34, 0.15], [0.018, 3, 'bandpass', 1700, 0.4, 0.2]], 120, 34, 0.24);
+  } else if (kind === 'shot') {
     // a rifle: sharp crack, low thump, a short tail off the walls, then the bolt closing
-    const noise = (len, pow) => { const n = ac.createBufferSource(), b = ac.createBuffer(1, ac.sampleRate * len, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** pow; n.buffer = b; return n; };
-    const part = (n, type, hz, v, at = 0) => { const f = ac.createBiquadFilter(), q = ac.createGain(); f.type = type; f.frequency.value = hz * (0.95 + Math.random() * 0.1); q.gain.value = v; n.connect(f).connect(q).connect(g); n.start(t + at); };
-    g.gain.value = cfg.vol * 0.55; part(noise(0.09, 5), 'highpass', 1300, 0.55); part(noise(0.2, 4), 'lowpass', 1500, 1); part(noise(0.5, 5), 'lowpass', 620, 0.32, 0.02); part(noise(0.02, 3), 'bandpass', 3400, 0.3, 0.075);
-    const o = ac.createOscillator(), q = ac.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12); q.gain.setValueAtTime(0.9, t); q.gain.exponentialRampToValueAtTime(0.001, t + 0.16); o.connect(q).connect(g); o.start(t); o.stop(t + 0.18);
+    blast(g, t, 0.55, [[0.09, 5, 'highpass', 1300, 0.55], [0.2, 4, 'lowpass', 1500, 1], [0.5, 5, 'lowpass', 620, 0.32, 0.02], [0.02, 3, 'bandpass', 3400, 0.3, 0.075]], 150, 42, 0.12);
   } else if (kind === 'step') {
     const n = ac.createBufferSource(), b = ac.createBuffer(1, ac.sampleRate * 0.09, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * Math.min(1, i / 180)) * (1 - i / d.length) ** 2.5;
     const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420 + Math.random() * 160; n.buffer = b; n.playbackRate.value = 0.9 + Math.random() * 0.2; g.gain.value = cfg.vol * 0.42; n.connect(f).connect(g); n.start();
@@ -246,7 +251,7 @@ function shootGrid(t) {
   if (run.t0 == null) { run.t0 = run.last = t; say('', '', ''); } if (mode === 'test' && t - run.t0 >= GRID.seconds * 1000) return;
   ray.set(new T.Vector3(body.x, EYE, body.z), new T.Vector3(0, 0, -1).applyEuler(new T.Euler(pitch, yaw, 0, 'YXZ'))); scene.updateMatrixWorld();
   const h = ray.intersectObjects([...solid, ...sets.grid.hit, ...balls], false)[0], i = h ? balls.indexOf(h.object) : -1, hit = i >= 0;
-  sound('shot'); hands.fire(); if (h) fx.tracer(hands.tip(new T.Vector3()), h.point);
+  sound(cfg.gun === 'classic' ? 'six' : 'shot'); hands.fire(); if (h) fx.tracer(hands.tip(new T.Vector3()), h.point);
   if (hit) { sound('body'); fx.pop(balls[i].position); light(i, balls[i].userData.cell); shots.push({ ok: true, hit: true, ms: t - run.last }); run.last = t; run.at.push(t - run.t0); run.best = Math.max(run.best, ++run.streak); }
   else { if (h) fx.impact(h.point, h.face.normal, '#5a6675'); shots.push({ ok: false, hit: false }); run.streak = 0; }
   tally();
@@ -282,7 +287,7 @@ function shoot(t) {
   if (wild) got = undefined;
   const hit = !!got, hs = hit && h.object === got.head;
   const seen = live.map(b => b.seen).filter(v => v != null), first = hit ? got.seen : seen.length ? Math.min(...seen) : null;
-  sound('shot'); hands.fire(); const tip = hands.tip(new T.Vector3()); if (h) fx.tracer(tip, h.point);
+  sound(cfg.gun === 'classic' ? 'six' : 'shot'); hands.fire(); const tip = hands.tip(new T.Vector3()); if (h) fx.tracer(tip, h.point);
   if (h && !hit && !bots.some(b => b.parts.includes(h.object))) fx.impact(h.point, h.face.normal, DUST[onMap]);
   if (hit) { sound(hs ? 'head' : 'body'); fx.kill(got.g, h.point, hs); got.up = got.g.visible = false; got.run = null; if (!bots.some(b => b.up)) due = t + pause(); }
   live.forEach(b => { if (b.run) b.run.shot = true; });
@@ -497,7 +502,7 @@ function frame(now) {   // the display's own frame time keeps strafing even
     $('mps').textContent = Math.abs(s.v).toFixed(1); $('fill').style.transform = `scaleX(${f})`; $('speed').classList.toggle('fast', fast); $('state').textContent = fast ? 'Too fast to shoot' : 'Accurate';
     cam.position.set(s.x, EYE, s.z); cam.rotation.set(pitch, yaw, 0);
   } else { const t = calm ? 0 : now / 1000; const q = aim() ? 0.3 : 1; cam.position.set((2.6 * Math.sin(t * 0.16) + 0.6) * q, 1.75 + 0.05 * Math.sin(t * 0.5), 0.4); cam.rotation.set(0.05, -0.1 * q * Math.sin(t * 0.16 + 0.5), 0); }
-  hands.root.visible = playing; hands.light.visible = hq > 0; hands.update(dt, playing ? sideways(s.vx, s.vz) : 0, yaw, pitch, playing ? s.v : 0); fx.update(dt);
+  hands.root.visible = playing; hands.kind(cfg.gun === 'classic' ? 'six' : 'rifle'); hands.light.visible = hq > 0; hands.update(dt, playing ? sideways(s.vx, s.vz) : 0, yaw, pitch, playing ? s.v : 0); fx.update(dt);
   for (const b of bots) if (b.up) { b.g.rotation.y = Math.round(Math.atan2(cam.position.x - b.g.position.x, cam.position.z - b.g.position.z) * 16) / 16; b.pose(now / 1000, b.run ? b.run.v : 0); }
   { const p = snow.geometry.attributes.position, d = Math.min(0.1, dt / 1000), w = drift > 0.5 ? 0.1 : 0.22; for (let i = 0; i < snow.geometry.drawRange.count; i++) { let y = p.getY(i) - d * drift * (0.8 + (i % 5) * 0.13); if (y < 0) y += 8; else if (y > 8) y -= 8; p.setY(i, y); p.setX(i, p.getX(i) + d * w * Math.sin(now / 1900 + i)); } p.needsUpdate = true; }
   const key = (fx.falling() ? now : '') + onMap + shown + hq + bots.map(b => b.g.visible ? [...b.g.position, b.g.rotation.x, b.g.rotation.y, b.g.rotation.z].join() : '').join('|'); if (key !== still) { still = key; renderer.shadowMap.needsUpdate = true; }   // shadows are only redrawn when something moved

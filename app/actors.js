@@ -98,15 +98,47 @@ export function makeRifle(cam) {
   const finger = (g, pts, r, m = glove) => { const q = new T.CatmullRomCurve3(pts.map(p => V(...p))); put(g, new T.TubeGeometry(q, 22, r, 12), m); for (const e of [pts[0], pts[pts.length - 1]]) ball(g, ...e, r, r, r, m, 14); };
   const curl = (g, R, r, from, to, place) => { const l = []; for (let i = 0; i <= 8; i++) { const a = from + (to - from) * i / 8; l.push(place(Math.cos(a) * R, Math.sin(a) * R)); } finger(g, l, r); ball(g, ...l[1], r * 1.13, r * 1.13, r * 1.13, glove, 14); };
   const arm = (g, wrist, elbow) => { const at = k => wrist.clone().lerp(elbow, k); limb(g, wrist, at(0.16), 0.027, 0.031, glove); limb(g, at(0.12), at(0.2), 0.036, 0.037, cuff, 24); limb(g, at(0.135), at(0.15), 0.0372, 0.0374, pad, 24); limb(g, at(0.18), elbow, 0.036, 0.058, sleeve, 28); for (const [k, r] of [[0.24, 0.039], [0.31, 0.041]]) ball(g, ...at(k).toArray(), r, r * 0.9, r, sleeve); };
+  const fist = right => {   // a right hand closed around a grip, trigger finger forward
+    for (let i = 0; i < 3; i++) curl(right, 0.03, 0.0118 - i * 0.0006, 0.2, 3.9, (x, z) => [x, -0.044 - i * 0.0225, -z]);
+    finger(right, [[0.03, -0.02, 0.004], [0.033, -0.016, -0.035], [0.02, -0.016, -0.066], [0.004, -0.018, -0.074]], 0.0105);
+    ball(right, 0.024, -0.05, 0.022, 0.021, 0.047, 0.033, glove); ball(right, 0.012, -0.03, 0.036, 0.026, 0.032, 0.022, glove); ball(right, 0.037, -0.046, 0.024, 0.0115, 0.027, 0.02, pad);
+    finger(right, [[0.002, -0.016, 0.044], [-0.024, -0.012, 0.022], [-0.031, -0.014, -0.012], [-0.028, -0.018, -0.03]], 0.0125); arm(right, V(0.024, -0.052, 0.045), V(0.17, -0.25, 0.42));
+  };
   const right = new T.Group(); right.position.set(0, -0.012, 0.13); right.rotation.x = -0.3; stick.add(right); side(right, [[-0.021, -0.006], [0.017, -0.012], [0.02, -0.04], [0.021, -0.11], [0.014, -0.124], [-0.012, -0.122], [-0.018, -0.1], [-0.016, -0.05]], 0.031, wood, 0, 0.0085, 6);
-  for (let i = 0; i < 3; i++) curl(right, 0.03, 0.0118 - i * 0.0006, 0.2, 3.9, (x, z) => [x, -0.044 - i * 0.0225, -z]);
-  finger(right, [[0.03, -0.02, 0.004], [0.033, -0.016, -0.035], [0.02, -0.016, -0.066], [0.004, -0.018, -0.074]], 0.0105);
-  ball(right, 0.024, -0.05, 0.022, 0.021, 0.047, 0.033, glove); ball(right, 0.012, -0.03, 0.036, 0.026, 0.032, 0.022, glove); ball(right, 0.037, -0.046, 0.024, 0.0115, 0.027, 0.02, pad);
-  finger(right, [[0.002, -0.016, 0.044], [-0.024, -0.012, 0.022], [-0.031, -0.014, -0.012], [-0.028, -0.018, -0.03]], 0.0125); arm(right, V(0.024, -0.052, 0.045), V(0.17, -0.25, 0.42));
+  fist(right);
   const front = new T.Group(); front.position.set(0, -0.01, -0.215); stick.add(front); for (let i = 0; i < 4; i++) curl(front, 0.029, 0.0122 - (i === 0 || i === 3 ? 0.001 : 0), -1.9, 0.72, (x, y) => [x, y, -0.036 + i * 0.024]);
   ball(front, -0.006, -0.033, 0.002, 0.026, 0.02, 0.05, glove); ball(front, -0.022, -0.02, 0.014, 0.015, 0.022, 0.036, glove); ball(front, -0.012, -0.046, 0.004, 0.018, 0.012, 0.034, pad);
   finger(front, [[-0.026, -0.02, 0.03], [-0.035, -0.004, 0.008], [-0.034, 0.008, -0.022], [-0.032, 0.013, -0.046]], 0.0122); arm(front, V(-0.018, -0.042, 0.03), V(-0.2, -0.36, 0.27));
   [right, front, bolt, stick].forEach(bake);
+  // The six shooter: an original double action revolver, stainless steel with a wooden grip. The bore is at y 0, muzzle at -z
+  const six = new T.Group(), drum = new T.Group(), cock = new T.Group(), pull = new T.Group(), DRUM = -0.0142; root.add(six); six.position.set(0.0, 0.052, -0.02); six.scale.setScalar(1.3); six.rotation.set(0.05, 0.27, -0.05);
+  const silver = new T.MeshStandardMaterial({ color: '#b4b9be', ...steelSkin(), normalScale: new T.Vector2(0.1, 0.1), roughness: 0.3, metalness: 0.82 }), dark = std('#23262b', 0.42, 0.7);
+  // barrel with a full lug under it, a vented rib on top, and the sights
+  rod(six, -0.046, -0.208, 0, 0.0098, 0.0092, silver, 0, 30); ring(six, -0.208, 0, 0.0072, 0.002, silver); rod(six, -0.2075, -0.2092, 0, 0.0058, 0.0058, hole);
+  side(six, [[-0.046, -0.006], [-0.046, -0.0285], [-0.06, -0.029], [-0.196, -0.0255], [-0.206, -0.02], [-0.206, -0.004]], 0.0165, silver, 0, 0.0055, 6); rod(six, -0.058, -0.15, -0.0195, 0.0036, 0.0036, dark, 0, 14);
+  side(six, [[-0.046, 0.005], [-0.046, 0.0185], [-0.206, 0.0165], [-0.208, 0.005]], 0.0086, silver, 0, 0.0014, 3); for (let i = 0; i < 5; i++) for (const q of [-1, 1]) side(six, [[-0.066 - i * 0.026, 0.0108], [-0.066 - i * 0.026, 0.0142], [-0.081 - i * 0.026, 0.014], [-0.081 - i * 0.026, 0.0108]], 0.001, hole, q * 0.0044, 0.0003, 1);
+  side(six, [[-0.178, 0.0165], [-0.198, 0.0275], [-0.203, 0.0275], [-0.205, 0.016]], 0.0036, dark, 0, 0.0007, 2); side(six, [[-0.186, 0.0215], [-0.177, 0.0168], [-0.1775, 0.0178], [-0.186, 0.0226]], 0.0038, std('#e8503a', 0.5), 0, 0.0003, 1);
+  // frame around the cylinder, recoil shield, crane and side plate screws
+  side(six, [[-0.06, 0.0105], [-0.06, 0.0185], [0.022, 0.0205], [0.034, 0.012], [0.034, 0.008]], 0.0165, silver, 0, 0.003, 4); side(six, [[-0.0445, 0.013], [-0.062, 0.013], [-0.062, -0.034], [-0.054, -0.046], [-0.0445, -0.046]], 0.0185, silver, 0, 0.0035, 4);
+  side(six, [[-0.056, -0.0375], [-0.058, -0.0465], [0.036, -0.0475], [0.036, -0.0375]], 0.0175, silver, 0, 0.0032, 4); side(six, [[0.0035, 0.013], [0.0035, -0.047], [0.05, -0.047], [0.066, -0.034], [0.066, -0.018], [0.052, -0.006], [0.031, 0.013]], 0.0185, silver, 0, 0.0042, 5);
+  { const o = put(six, new T.CylinderGeometry(0.0222, 0.0222, 0.0085, 40), silver, 0, DRUM, 0.0085); o.rotation.x = Math.PI / 2; for (const [z, y] of [[0.04, -0.018], [0.024, -0.041], [-0.0535, -0.036]]) for (const q of [-1, 1]) { const c = put(six, new T.CylinderGeometry(0.0026, 0.0026, 0.0016, 16), dark, q * 0.0095, y, z); c.rotation.z = Math.PI / 2; } }
+  side(six, [[0.016, -0.004], [0.016, -0.0125], [0.034, -0.0145], [0.036, -0.0075]], 0.0045, dark, -0.0118, 0.0014, 3);
+  side(six, [[0.0125, 0.0195], [0.0135, 0.0255], [0.0215, 0.0265], [0.0225, 0.019]], 0.0125, dark, 0, 0.0008, 2); for (const q of [-1, 1]) side(six, [[0.0165, 0.025], [0.0165, 0.0292], [0.0215, 0.0292], [0.0215, 0.025]], 0.0046, dark, q * 0.0042, 0.0005, 2);
+  // cylinder: six flutes and six chambers, one of them always in line with the barrel
+  drum.position.set(0, DRUM, 0); six.add(drum); { const sh = new T.Shape(), n = 180, at = i => { const a = i / n * Math.PI * 2, k = Math.max(0, Math.cos(a * 6)); return [Math.sin(a), Math.cos(a), k]; }; for (let i = 0; i <= n; i++) { const [x, y, k] = at(i), r = 0.0212 - 0.0046 * k ** 0.7; sh[i ? 'lineTo' : 'moveTo'](x * r, y * r); }
+    const q = new T.ExtrudeGeometry(sh, { depth: 0.026, bevelEnabled: true, bevelSize: 0.0008, bevelOffset: -0.0008, bevelThickness: 0.0008, bevelSegments: 2 }); q.translate(0, 0, -0.0425); q.rotateZ(Math.PI / 6); put(drum, q, silver); rod(drum, -0.0165, 0.0032, 0, 0.0212, 0.0212, silver, 0, 60); rod(drum, -0.0165, -0.0175, 0, 0.0212, 0.0206, silver, 0, 60);
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, x = Math.sin(a) * 0.0138, y = Math.cos(a) * 0.0138, b = a + Math.PI / 6; rod(drum, -0.0425, -0.0436, y, 0.0056, 0.0056, hole, x, 20); rod(drum, -0.0425, -0.0441, y, 0.0036, 0.0022, brass, x, 16); const o = put(drum, new T.BoxGeometry(0.0034, 0.0014, 0.0055), hole, Math.sin(b) * 0.0209, Math.cos(b) * 0.0209, -0.007); o.rotation.z = -b; rod(drum, 0.0022, 0.0041, y, 0.0064, 0.0064, brass, x, 20); } }
+  rod(six, -0.046, 0.004, DRUM, 0.0032, 0.0032, dark, 0, 14);
+  // hammer and trigger turn on their pins
+  cock.position.set(0, -0.012, 0.034); six.add(cock); side(cock, [[-0.007, 0], [-0.0065, 0.02], [-0.01, 0.027], [-0.004, 0.032], [0.007, 0.0315], [0.022, 0.0355], [0.0235, 0.0325], [0.0105, 0.0235], [0.008, 0]], 0.0078, dark, 0, 0.0012, 3); for (let i = 0; i < 4; i++) put(cock, new T.BoxGeometry(0.0082, 0.0008, 0.0012), silver, 0, 0.0337 + i * 0.0008, 0.0105 + i * 0.0032);
+  pull.position.set(0, -0.045, 0.006); six.add(pull); put(pull, new T.TubeGeometry(new T.CatmullRomCurve3([V(0, 0.004, 0), V(0, -0.009, 0.0025), V(0, -0.019, -0.001), V(0, -0.0245, -0.0065)]), 16, 0.003, 10), dark).scale.x = 1.5;
+  put(six, new T.TubeGeometry(new T.CatmullRomCurve3([V(0, -0.044, -0.041), V(0, -0.062, -0.036), V(0, -0.0755, -0.014), V(0, -0.074, 0.012), V(0, -0.058, 0.031), V(0, -0.045, 0.036)]), 34, 0.0034, 10), silver).scale.x = 1.7;
+  // grip, right hand, and the left hand wrapped over it
+  const hold = new T.Group(); hold.position.set(0, -0.028, 0.052); hold.rotation.x = -0.34; six.add(hold); side(hold, [[-0.022, -0.012], [-0.006, 0.006], [0.0, 0.012], [0.012, 0.004], [0.0185, -0.012], [0.016, -0.036], [0.0185, -0.07], [0.026, -0.094], [0.022, -0.103], [-0.012, -0.103], [-0.019, -0.093], [-0.017, -0.066], [-0.0215, -0.035]], 0.03, wood, 0, 0.009, 7);
+  { const c = put(hold, new T.CylinderGeometry(0.005, 0.005, 0.0012, 20), brass, -0.0152, -0.016, -0.004); c.rotation.z = Math.PI / 2; } fist(hold);
+  const wrap = new T.Group(); wrap.position.copy(hold.position); wrap.rotation.copy(hold.rotation); six.add(wrap); for (let i = 0; i < 4; i++) curl(wrap, 0.0425, 0.0116 - (i === 3 ? 0.001 : 0), 3.55, 0.75, (x, z) => [x, -0.034 - i * 0.0215, -z]);
+  ball(wrap, -0.038, -0.062, 0.026, 0.02, 0.045, 0.032, glove); ball(wrap, -0.047, -0.062, 0.014, 0.011, 0.028, 0.02, pad); finger(wrap, [[-0.036, -0.036, 0.034], [-0.041, -0.018, 0.008], [-0.036, -0.012, -0.026], [-0.03, -0.014, -0.046]], 0.0122); arm(wrap, V(-0.036, -0.074, 0.042), V(-0.22, -0.25, 0.4));
+  [hold, wrap, drum, cock, pull, six].forEach(bake); six.visible = false;
   // empty cases thrown out to the right
   const cases = Array.from({ length: 5 }, () => { const o = put(root, lathe([[0, -0.016], [0.0052, -0.016], [0.0052, 0.008], [0.0036, 0.011], [0.0036, 0.017], [0, 0.017]], 12), brass); o.visible = false; return { o, v: V(), t: 0 }; }); let nc = 0;
   // muzzle flash
@@ -114,14 +146,19 @@ export function makeRifle(cam) {
   const flash = put(stick, new T.PlaneGeometry(0.2, 0.2), new T.MeshBasicMaterial({ map: new T.CanvasTexture(cv), color: new T.Color(3, 2.6, 2), blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false }), 0, 0.004, -0.63); flash.visible = false;
   const light = new T.PointLight('#ffb45c', 0, 9, 1.6); light.position.set(0, 0.03, -0.75); stick.add(light);
   root.traverse(o => { if (!o.isLight) o.layers.set(1); }); const muzzle = new T.Object3D(); muzzle.position.set(0, 0.004, -0.6); stick.add(muzzle);
-  let kick = 0, lit = 0, walk = 0, sx = 0, sy = 0, roll = 0, ly = 0, lp = 0;
+  let isSix = false, turn = 0, kick = 0, lit = 0, walk = 0, sx = 0, sy = 0, roll = 0, ly = 0, lp = 0;
   return {
-    root, light, tip: v => muzzle.getWorldPosition(v), fire() { kick = 1; lit = 1; const q = cases[nc++ % cases.length]; q.t = 0.55; q.o.visible = true; q.o.position.set(0.03, 0.02, -0.03); q.v.set(1.5 + Math.random() * 0.6, 1.3 + Math.random() * 0.5, 0.3 + Math.random() * 0.3); flash.rotation.z = Math.random() * 6; flash.scale.setScalar(0.8 + Math.random() * 0.6); },
+    root, light, tip: v => muzzle.getWorldPosition(v), kind(k) {   // which gun is in your hands
+      const w = k === 'six'; if (w === isSix) return; isSix = w; stick.visible = !w; six.visible = w; for (const o of [flash, light, muzzle]) (w ? six : stick).add(o); flash.position.set(0, w ? 0 : 0.004, w ? -0.25 : -0.63); light.position.set(0, 0.03, w ? -0.36 : -0.75); muzzle.position.set(0, w ? 0 : 0.004, w ? -0.212 : -0.6);
+    },
+    fire() { kick = 1; lit = 1; if (isSix) { turn = 1; flash.rotation.z = Math.random() * 6; flash.scale.setScalar(1.1 + Math.random() * 0.5); return; } const q = cases[nc++ % cases.length]; q.t = 0.55; q.o.visible = true; q.o.position.set(0.03, 0.02, -0.03); q.v.set(1.5 + Math.random() * 0.6, 1.3 + Math.random() * 0.5, 0.3 + Math.random() * 0.3); flash.rotation.z = Math.random() * 6; flash.scale.setScalar(0.8 + Math.random() * 0.6); },
     update(dt, speed, yaw, pitch, total = Math.abs(speed)) {   // only looks: aim always follows the crosshair
-      const s = Math.min(0.05, dt / 1000), e = k => 1 - Math.exp(-k * s), lim = v => Math.max(-0.05, Math.min(0.05, v)); kick *= Math.exp(-15 * s); lit = Math.max(0, lit - s / 0.05); flash.visible = lit > 0; light.intensity = lit * 7; bolt.position.z = 0.062 * Math.max(0, kick * 1.6 - 0.6);
+      const s = Math.min(0.05, dt / 1000), e = k => 1 - Math.exp(-k * s), lim = v => Math.max(-0.05, Math.min(0.05, v)); kick *= Math.exp((isSix ? -9 : -15) * s); lit = Math.max(0, lit - s / 0.05); flash.visible = lit > 0; light.intensity = lit * 7; bolt.position.z = 0.062 * Math.max(0, kick * 1.6 - 0.6);
+      // the shot drops the hammer; it is then drawn back again, which turns the next chamber into line
+      if (isSix) { turn = Math.max(0, turn - s / 0.2); const u = Math.min(1, Math.max(0, (0.72 - turn) / 0.6)), m = u * u * (3 - 2 * u); drum.rotation.z = turn > 0 ? m * Math.PI / 3 : 0; cock.rotation.x = turn > 0 ? 0.62 * m : 0.62; pull.rotation.x = turn > 0 ? 0.3 * (1 - m) : 0; }
       for (const q of cases) if (q.t > 0) { q.t -= s; q.v.y -= 7 * s; q.o.position.addScaledVector(q.v, s); q.o.rotation.x += 19 * s; q.o.rotation.z += 13 * s; q.o.visible = q.t > 0; }
       sx += (lim((yaw - ly) * 0.9) - sx) * e(14); sy += (lim((pitch - lp) * 0.9) - sy) * e(14); ly = yaw; lp = pitch; walk += s * total * 1.8; roll += (-speed * 0.011 - roll) * e(11); const k = Math.min(1, total / 5);
-      root.position.set(REST.x + sx * 0.5 + 0.005 * k * Math.sin(walk) - speed * 0.0016, REST.y - sy * 0.5 + 0.004 * k * Math.abs(Math.cos(walk)) + 0.0015 * Math.sin(performance.now() / 700), REST.z + kick * 0.055); root.rotation.set(kick * 0.1 - sy, sx * 1.2, roll);
+      root.position.set(REST.x + sx * 0.5 + 0.005 * k * Math.sin(walk) - speed * 0.0016, REST.y - sy * 0.5 + 0.004 * k * Math.abs(Math.cos(walk)) + 0.0015 * Math.sin(performance.now() / 700), REST.z + kick * (isSix ? 0.045 : 0.055)); root.rotation.set(kick * (isSix ? 0.2 : 0.1) - sy, sx * 1.2, roll);
     },
   };
 }
