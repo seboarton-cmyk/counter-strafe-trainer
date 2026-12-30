@@ -13,40 +13,47 @@ const block = (w, h, d, r = 0.02) => { const s = new T.Shape(), a = w / 2 - r, b
 
 /* ---------- enemies ---------- */
 let skin = null;
-const skins = () => skin ||= { suit: std('#2c3440', 0.85), plate: std('#efe6d6', 0.42, 0.1), red: std('#e23447', 0.45, 0.05), dark: std('#171b22', 0.5, 0.2), glass: std('#0c0f16', 0.12, 0.4), glow: hot('#ff3a4c', 3.2), bark: std('#7a5231', 0.85),
-  edge: (() => { const m = new T.MeshBasicMaterial({ color: '#ff2f43', side: T.BackSide }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normal * .012;'); }; return m; })() };
+const skins = () => skin ||= { shell: std('#e9e4da', 0.38, 0.08), panel: std('#c9c5bd', 0.5, 0.1), joint: std('#23272e', 0.55, 0.35), rod: std('#8f979f', 0.3, 0.85), face: std('#0b0e13', 0.1, 0.5), glow: hot('#ff5a36', 3.4), mark: std('#e2472c', 0.45),
+  edge: (() => { const m = new T.MeshBasicMaterial({ color: new T.Color('#ff1f36').multiplyScalar(1.5), side: T.BackSide, fog: false });   // widens with distance, so it never gets thinner than a pixel or two
+    m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normal * max(.012, .0021 * distance(cameraPosition, (modelMatrix * vec4(position, 1.)).xyz));').replace('#include <project_vertex>', '#include <project_vertex>\n{vec4 q=projectionMatrix*vec4(mvPosition.xy,mvPosition.z-.16,1.);gl_Position.z=q.z/q.w*gl_Position.w;}'); }; return m; })() };
 export function makeFigure() {
   const M = skins(), g = new T.Group(), hips = new T.Group(), chest = new T.Group(), head = new T.Group(); hips.position.y = 0.9; g.add(hips); hips.add(chest); chest.add(head); head.position.y = 0.7;
-  const flat = (o, k) => { o.scale.z = k; return o; };
-  // body
-  flat(put(chest, lathe([[0.01, -0.09], [0.13, -0.08], [0.155, 0], [0.15, 0.1], [0.165, 0.24], [0.2, 0.38], [0.205, 0.46], [0.16, 0.53], [0.075, 0.56], [0.06, 0.66]]), M.suit), 0.66);
-  flat(put(chest, lathe([[0.16, 0.15], [0.178, 0.17], [0.222, 0.33], [0.228, 0.43], [0.2, 0.49], [0.18, 0.5]]), M.red), 0.74);
-  put(chest, block(0.27, 0.19, 0.05, 0.035), M.plate, 0, 0.36, 0.155).rotation.x = -0.1; put(chest, block(0.2, 0.08, 0.04, 0.02), M.plate, 0, 0.2, 0.135);
-  put(chest, block(0.09, 0.022, 0.02, 0.008), M.glow, 0, 0.385, 0.186); put(chest, block(0.24, 0.3, 0.09, 0.03), M.dark, 0, 0.32, -0.17);
-  flat(put(chest, new T.CylinderGeometry(0.163, 0.16, 0.055, 28), M.dark, 0, 0, 0), 0.72); for (const x of [-0.105, 0, 0.105]) put(chest, block(0.07, 0.075, 0.04, 0.012), M.dark, x, -0.01, 0.12 - Math.abs(x) * 0.25);
-  // helmet
-  ball(head, 0, 0.005, 0, 0.125, 0.14, 0.138, M.plate, 28); ball(head, 0, -0.055, 0.02, 0.095, 0.085, 0.105, M.dark);
-  put(head, new T.SphereGeometry(0.142, 28, 14, 0.5, Math.PI - 1, 1.15, 0.75), M.glass, 0, 0.003, 0.006); put(head, new T.SphereGeometry(0.1455, 28, 6, 0.75, Math.PI - 1.5, 1.42, 0.13), M.glow, 0, 0.003, 0.006);
-  put(head, block(0.035, 0.05, 0.25, 0.012), M.red, 0, 0.128, -0.01); for (const s of [-1, 1]) { const e = put(head, new T.CylinderGeometry(0.043, 0.043, 0.03, 18), M.red, s * 0.122, -0.01, 0); e.rotation.z = Math.PI / 2; }
+  const flat = (o, k) => { o.scale.z = k; return o; }, turn = (o, x = 0, y = 0, z = 0) => { o.rotation.set(x, y, z); return o; }, ringed = (g, x, y, z, r, w) => turn(put(g, new T.TorusGeometry(r, w, 10, 28), M.joint, x, y, z), 0, Math.PI / 2);
+  // a smooth training robot: pale shells over a dark frame, with a lit core and eye line
+  flat(put(chest, lathe([[0.01, -0.1], [0.09, -0.09], [0.135, -0.03], [0.14, 0.02], [0.115, 0.055]], 32), M.shell), 0.8);
+  put(chest, new T.CylinderGeometry(0.052, 0.058, 0.16, 20), M.joint, 0, 0.1, -0.01); for (const y of [0.075, 0.105, 0.135]) flat(put(chest, new T.TorusGeometry(0.062, 0.0085, 8, 26), M.rod, 0, y, -0.01), 1).rotation.x = Math.PI / 2; for (const x of [-0.07, 0.07]) limb(chest, V(x * 1.1, 0.03, 0.02), V(x * 0.95, 0.2, 0.02), 0.011, 0.011, M.rod, 10);
+  flat(put(chest, lathe([[0.02, 0.15], [0.085, 0.155], [0.125, 0.2], [0.165, 0.29], [0.188, 0.38], [0.185, 0.45], [0.15, 0.51], [0.085, 0.545], [0.05, 0.55]], 36), M.shell), 0.68);
+  for (const s of [-1, 1]) { const o = put(chest, block(0.118, 0.165, 0.03, 0.045), M.panel, s * 0.074, 0.395, 0.118); o.rotation.set(-0.12, s * 0.3, s * -0.06); const q = put(chest, block(0.085, 0.07, 0.026, 0.025), M.panel, s * 0.05, 0.262, 0.1); q.rotation.set(0.22, s * 0.22, 0); }
+  turn(put(chest, new T.CylinderGeometry(0.036, 0.036, 0.034, 30), M.joint, 0, 0.345, 0.15), Math.PI / 2 - 0.05); turn(put(chest, new T.TorusGeometry(0.0245, 0.0055, 10, 30), M.glow, 0, 0.345, 0.169), -0.05); ball(chest, 0, 0.345, 0.168, 0.012, 0.012, 0.006, M.glow, 14);
+  put(chest, block(0.17, 0.24, 0.05, 0.03), M.panel, 0, 0.36, -0.135); for (const x of [-0.045, 0, 0.045]) put(chest, block(0.02, 0.12, 0.02, 0.008), M.joint, x, 0.35, -0.165); put(chest, block(0.05, 0.012, 0.012, 0.004), M.mark, 0.074, 0.45, 0.129);
+  // neck and head
+  put(chest, new T.CylinderGeometry(0.036, 0.045, 0.1, 20), M.joint, 0, 0.585, 0); for (const y of [0.57, 0.595]) turn(put(chest, new T.TorusGeometry(0.043, 0.006, 8, 24), M.rod, 0, y, 0), Math.PI / 2);
+  put(head, lathe([[0.004, -0.118], [0.042, -0.112], [0.07, -0.085], [0.092, -0.035], [0.107, 0.025], [0.106, 0.075], [0.085, 0.118], [0.045, 0.138], [0.003, 0.142]], 36), M.shell).scale.z = 1.14;
+  put(head, new T.SphereGeometry(0.113, 34, 22, Math.PI / 2 - 0.92, 1.84, 0.98, 1.05), M.face, 0, 0.012, 0.0135).scale.set(0.97, 1.02, 1.09); put(head, new T.SphereGeometry(0.1155, 30, 5, Math.PI / 2 - 0.62, 1.24, 1.42, 0.085), M.glow, 0, 0.012, 0.0135).scale.set(0.97, 1.02, 1.09);
+  for (const s of [-1, 1]) { turn(put(head, new T.CylinderGeometry(0.034, 0.038, 0.024, 26), M.joint, s * 0.107, 0.01, -0.012), 0, 0, Math.PI / 2); turn(put(head, new T.TorusGeometry(0.024, 0.004, 8, 24), M.mark, s * 0.12, 0.01, -0.012), 0, Math.PI / 2); } put(head, block(0.016, 0.014, 0.16, 0.005), M.panel, 0, 0.136, -0.02);
   // legs
   const legs = [-1, 1].map(s => {
     const hip = new T.Group(), knee = new T.Group(); hip.position.set(s * 0.093, -0.03, 0); hips.add(hip); hip.add(knee); knee.position.set(s * 0.012, -0.42, 0.015);
-    limb(hip, V(0, 0, 0), V(s * 0.012, -0.42, 0.015), 0.09, 0.064, M.suit); ball(hip, 0, 0, 0, 0.09, 0.09, 0.09, M.suit); put(hip, block(0.1, 0.17, 0.035, 0.02), M.plate, s * 0.012, -0.2, 0.082).rotation.x = -0.12;
-    ball(knee, 0, 0, 0, 0.066, 0.066, 0.066, M.suit); put(knee, block(0.09, 0.1, 0.035, 0.024), M.red, 0, 0.0, 0.062); limb(knee, V(0, 0, 0), V(0, -0.36, -0.015), 0.062, 0.047, M.suit); put(knee, block(0.085, 0.19, 0.03, 0.02), M.plate, 0, -0.17, 0.046);
-    limb(knee, V(0, -0.3, -0.012), V(0, -0.4, 0), 0.06, 0.066, M.dark); const b = ball(knee, 0, -0.405, 0.05, 0.058, 0.045, 0.125, M.dark); b.position.y = -0.4;
+    ball(hip, 0, 0, 0, 0.056, 0.056, 0.056, M.joint, 24); ringed(hip, s * 0.05, 0, 0, 0.034, 0.008); limb(hip, V(0, 0, 0), V(s * 0.012, -0.42, 0.015), 0.034, 0.028, M.joint);
+    const th = put(hip, lathe([[0.03, -0.36], [0.05, -0.355], [0.06, -0.31], [0.073, -0.2], [0.076, -0.11], [0.066, -0.055], [0.04, -0.045]], 28), M.shell, s * 0.006, 0, 0.006); th.scale.z = 1.08; put(hip, block(0.055, 0.17, 0.02, 0.022), M.panel, s * 0.008, -0.2, 0.082).rotation.x = -0.05; limb(hip, V(s * 0.012, -0.32, -0.05), V(s * 0.012, -0.43, -0.03), 0.008, 0.008, M.rod, 10);
+    turn(put(knee, new T.CylinderGeometry(0.044, 0.044, 0.088, 26), M.joint, 0, 0, 0), 0, 0, Math.PI / 2); for (const q of [-1, 1]) turn(put(knee, new T.CylinderGeometry(0.029, 0.029, 0.012, 22), M.rod, q * 0.048, 0, 0), 0, 0, Math.PI / 2); ball(knee, 0, 0.004, 0.032, 0.04, 0.046, 0.026, M.shell);
+    limb(knee, V(0, 0, 0), V(0, -0.38, -0.01), 0.027, 0.024, M.joint); const sh = put(knee, lathe([[0.024, -0.335], [0.038, -0.33], [0.042, -0.28], [0.057, -0.16], [0.06, -0.1], [0.046, -0.055], [0.03, -0.05]], 28), M.shell, 0, 0, -0.004); sh.scale.z = 1.12; put(knee, block(0.045, 0.16, 0.018, 0.018), M.panel, 0, -0.17, 0.062).rotation.x = 0.06; put(knee, block(0.028, 0.008, 0.01, 0.003), M.mark, 0, -0.12, 0.073);
+    ball(knee, 0, -0.375, -0.005, 0.034, 0.034, 0.034, M.joint); const f = put(knee, block(0.088, 0.05, 0.2, 0.024), M.shell, 0, -0.417, 0.038); f.scale.y = 0.95; put(knee, block(0.094, 0.018, 0.215, 0.008), M.joint, 0, -0.437, 0.038);
     return { hip, knee };
   });
-  // arms hold a stick at the ready
+  // arms hang ready, slightly bent
   const arms = new T.Group(); chest.add(arms);
-  for (const [s, e, h] of [[-1, V(-0.29, 0.2, 0.09), V(-0.07, 0.24, 0.27)], [1, V(0.27, 0.22, 0.17), V(0.045, 0.29, 0.44)]]) {
-    const a = V(s * 0.215, 0.445, 0); ball(arms, s * 0.225, 0.455, 0, 0.082, 0.075, 0.085, M.plate); limb(arms, a, e, 0.058, 0.048, M.suit); ball(arms, e.x, e.y, e.z, 0.05, 0.05, 0.05, M.red); limb(arms, e, h, 0.05, 0.037, M.suit); ball(arms, h.x, h.y, h.z, 0.044, 0.044, 0.05, M.dark);
+  for (const s of [-1, 1]) {
+    const a = V(s * 0.212, 0.43, 0), e = V(s * 0.262, 0.17, -0.01), h = V(s * 0.25, -0.045, 0.085), al = (p, q, k) => p.clone().lerp(q, k);
+    ball(arms, a.x, a.y, a.z, 0.05, 0.05, 0.05, M.joint, 24); ball(arms, a.x + s * 0.014, a.y + 0.012, a.z, 0.062, 0.058, 0.066, M.shell, 28); limb(arms, a, e, 0.026, 0.024, M.joint); limb(arms, al(a, e, 0.26), al(a, e, 0.8), 0.047, 0.039, M.shell, 26); ball(arms, ...al(a, e, 0.8).toArray(), 0.039, 0.02, 0.039, M.shell); limb(arms, al(a, e, 0.42), al(a, e, 0.47), 0.0465, 0.0462, M.mark, 26);
+    ball(arms, e.x, e.y, e.z, 0.037, 0.037, 0.037, M.joint); turn(put(arms, new T.CylinderGeometry(0.024, 0.024, 0.08, 20), M.rod, e.x, e.y, e.z), 0, 0, Math.PI / 2); limb(arms, e, h, 0.022, 0.02, M.joint); limb(arms, al(e, h, 0.2), al(e, h, 0.86), 0.043, 0.031, M.shell, 26); ball(arms, ...al(e, h, 0.2).toArray(), 0.043, 0.022, 0.043, M.shell);
+    ball(arms, h.x, h.y - 0.012, h.z + 0.008, 0.025, 0.04, 0.03, M.joint); for (let i = 0; i < 4; i++) { const x = h.x - s * 0.006, z = h.z - 0.02 + i * 0.017; limb(arms, V(x, h.y - 0.04, z + 0.008), V(x - s * 0.012, h.y - 0.078, z + 0.013), 0.0085, 0.0075, M.rod, 10); limb(arms, V(x - s * 0.012, h.y - 0.078, z + 0.013), V(x - s * 0.03, h.y - 0.1, z + 0.013), 0.0075, 0.006, M.rod, 10); }
   }
-  limb(arms, V(-0.095, 0.22, 0.14), V(0.075, 0.315, 0.66), 0.022, 0.014, M.bark, 10); limb(arms, V(0.045, 0.3, 0.55), V(0.06, 0.37, 0.6), 0.008, 0.004, M.bark, 6);
   // thin red outline, so an enemy reads clearly on every map
   const list = [], joints = []; g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; else joints.push(o); }); joints.forEach(bake); g.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.material !== M.glow) list.push(o); } });
   for (const o of list) { const e = new T.Mesh(o.geometry, M.edge); e.raycast = () => {}; o.add(e); }
   const pose = (t, v = 0) => {   // v: sideways speed in m/s
-    const k = Math.min(1, Math.abs(v) / 5.4), a = t * 13, w = 0.3 * k; chest.scale.y = 1 + 0.008 * Math.sin(t * 2.4); chest.rotation.z = -0.1 * k * Math.sign(v); head.rotation.y = 0.05 * Math.sin(t * 0.7); hips.position.y = 0.9 - 0.02 + 0.025 * k * Math.abs(Math.sin(a));
+    const k = Math.min(1, Math.abs(v) / 5.4), a = t * 13, w = 0.3 * k; chest.scale.y = 1 + 0.008 * Math.sin(t * 2.4); chest.rotation.z = -0.1 * k * Math.sign(v); arms.rotation.x = 0.18 * k * Math.sin(a); head.rotation.y = 0.05 * Math.sin(t * 0.7); hips.position.y = 0.9 - 0.02 + 0.025 * k * Math.abs(Math.sin(a));
     legs.forEach(({ hip, knee }, i) => { const p = Math.sin(a + i * Math.PI); hip.rotation.set(-0.12 * (i ? 1 : -1) - 0.25 * k * Math.max(0, p), 0, (i ? 0.09 : -0.09) * (1 + k * 0.6) + w * p); knee.rotation.x = 0.1 + 0.7 * k * Math.max(0, p); });
   };
   pose(0); return { g, pose };
@@ -105,7 +112,7 @@ export function makeEffects(scene) {
   return {
     impact(at, normal, colour) { const o = marks[mk++ % marks.length]; o.position.copy(at).addScaledVector(normal, 0.007); o.lookAt(at.clone().add(normal)); o.visible = true; burst(at, normal, { colors: ['#ffd38a', '#ff9a45'], count: 7, speed: 3.6, spread: 0.7, life: 0.28, size: 0.012, k: 3 }); burst(at, normal, { colors: [colour, '#b9a68d'], count: 9, speed: 1.5, spread: 0.6, life: 0.5, size: 0.025 }); },
     tracer(a, b) { const d = b.clone().sub(a), l = d.length(); if (l < 0.5) return; beam.position.copy(a).addScaledVector(d, 0.5); beam.quaternion.setFromUnitVectors(UP, d.normalize()); beam.scale.y = l; beam.visible = true; ray = 1; },
-    kill(from, at, head) { const f = fallen[fk++ % 2]; f.g.position.copy(from.position); f.g.rotation.set(0, from.rotation.y, 0); f.g.scale.setScalar(1); f.g.visible = true; f.t = 0.001; burst(at, V(0, 0.3, 0.8), { colors: ['#ff4155', '#ffd0a0', '#ffffff'], count: head ? 42 : 24, speed: head ? 3.4 : 2.6, spread: 0.9, life: 0.55, size: 0.024, k: 2.4 }); },
+    kill(from, at, head) { const f = fallen[fk++ % 2]; f.g.position.copy(from.position); f.g.rotation.set(0, from.rotation.y, 0); f.g.scale.setScalar(1); f.g.visible = true; f.t = 0.001; burst(at, V(0, 0.3, 0.8), { colors: ['#ff5a36', '#ffd0a0', '#ffffff'], count: head ? 42 : 24, speed: head ? 3.4 : 2.6, spread: 0.9, life: 0.55, size: 0.024, k: 2.4 }); },
     clear() { marks.forEach(o => o.visible = false); fallen.forEach(f => { f.g.visible = false; f.t = 0; }); },
     falling: () => fallen.some(f => f.t > 0),
     update(dt) {

@@ -1,9 +1,10 @@
 import * as T from './lib/three.module.js';
 import { advance, timeTo, judge, countered, DEADZONE, move, WALK } from './model.js';
 import { MAPS, RANDOM, TILE, scenery, reseed } from './maps.js';
-import { makeSky, makeFloorMirror, makePipeline } from './graphics.js';
+import { makeSky, makeFloorMirror, makePipeline, displace, sunView } from './graphics.js';
 import { bake } from './bake.js';
 import { makeFigure, makeStick, makeEffects } from './actors.js';
+import { summary, plot, tiles, mean, WHY } from './stats.js';
 import { SCENARIOS, MIX, pick, headShows } from './scenarios.js';
 const $ = i => document.getElementById(i);
 
@@ -14,14 +15,15 @@ const GUNS = {   // run speed m/s, shots per second, first-shot spread in degree
   classic: { run: 5.73, rate: 6.75, spread: 0.4, sprint: 2.3 },
 };
 const YAW = 0.07;                      // Valorant: degrees per mouse count at sensitivity 1
-const DEF = { gun: 'phantom', sens: 0.4, vol: 0.5, build: 264, scene: 'short', map: 'market', gfx: 'auto', bests: {}, cross: 'white', size: 6, dot: false, must: true };
+const DEF = { gun: 'phantom', sens: 0.4, vol: 0.5, build: 264, scene: 'short', map: 'market', gfx: 'auto', blur: true, film: true, hist: [], bests: {}, cross: 'white', size: 6, dot: false, must: true };
 const CROSS = { white: '#ffffff', green: '#3dff6e', cyan: '#35f3ff', yellow: '#fff23d', pink: '#ff5ad1' };
 let cfg = { ...DEF };
 try { cfg = { ...DEF, ...JSON.parse(localStorage.getItem('cst') || '{}') }; } catch {}
 if (cfg.best) { cfg.bests = { short: cfg.best, ...cfg.bests }; delete cfg.best; }   // saved by version 1.1
 if (cfg.scene !== 'mix' && !SCENARIOS[cfg.scene]) cfg.scene = 'short';
 if (cfg.map !== 'random' && !MAPS[cfg.map]) cfg.map = DEF.map;
-if (!['auto', 'high', 'low'].includes(cfg.gfx)) cfg.gfx = 'auto';
+if (!['auto', 'high', 'mid', 'low'].includes(cfg.gfx)) cfg.gfx = 'auto';
+if (!Array.isArray(cfg.hist)) cfg.hist = [];
 if (!CROSS[cfg.cross]) cfg.cross = DEF.cross;
 if (!GUNS[cfg.gun]) cfg.gun = DEF.gun;
 const save = () => { try { localStorage.setItem('cst', JSON.stringify(cfg)); } catch {} };
@@ -54,10 +56,10 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; ren
 const scene = new T.Scene(); scene.fog = new T.Fog('#e9d8bd', 22, 70);
 const cam = new T.PerspectiveCamera(70.53, 16 / 9, 0.05, 260); cam.rotation.order = 'YXZ'; cam.layers.enable(1); scene.add(cam);   // layer 1: the stick, left out of reflections
 const hemi = new T.HemisphereLight('#dff3ff', '#b98a5e', 1), sun = new T.DirectionalLight('#fff0d2', 2.6); sun.target.position.set(0, 0, -9);
-sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.045; sun.shadow.radius = 5;
 Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 17, bottom: -17, far: 60 }); scene.add(hemi, sun, sun.target);
 const sky = makeSky(), mirror = makeFloorMirror(); scene.add(sky, mirror);
-const gfx = makePipeline(renderer, scene, cam, sky, mirror);
+const gfx = makePipeline(renderer, scene, cam, sky, mirror); gfx.style(cfg.blur, cfg.film);
 const mat = (c, r = 0.9) => new T.MeshStandardMaterial({ color: c, roughness: r });
 function box(w, h, d, x, y, z, c, parent = scene) {
   const geo = new T.BoxGeometry(w, h, d), uv = geo.attributes.uv, f = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
@@ -67,6 +69,7 @@ function box(w, h, d, x, y, z, c, parent = scene) {
 }
 // surfaces that every map re-dresses
 const S = Object.fromEntries(['floor', 'wall', 'side', 'post', 'trim', 'cover', 'base', 'crate'].map(k => [k, new T.MeshStandardMaterial()]));
+for (const [k, depth] of Object.entries({ floor: 0.028, wall: 0.05, side: 0.05, post: 0.028, trim: 0.03, cover: 0.05, base: 0.035, crate: 0.03 })) displace(S[k], depth, TILE);
 const EYE = 1.6, solid = [];
 solid.push(box(40, 0.2, 40, 0, -0.1, -8, S.floor));
 solid.push(box(40, 5, 0.6, 0, 2.5, -21, S.wall), box(40, 0.4, 0.9, 0, 5.2, -21, S.trim)); box(40, 0.16, 0.76, 0, 4.92, -21, S.post); box(40, 0.45, 0.76, 0, 0.22, -21, S.base);
@@ -102,17 +105,17 @@ let drift = 0.6, onMap = null, hq = null; const sunDir = new T.Vector3();
 function dress(k) {
   if (k === onMap) return; onMap = k; const m = MAPS[k];
   if (!looks[k]) {
-    reseed(7 + Object.keys(MAPS).indexOf(k) * 101); const g = new T.Group(), h = scenery(g), l = looks[k] = { g, mats: m.make() }; m.decor(h);
-    for (const s of [-1, 1]) for (const z of [-3.4, -8.4, -12.6, -17.3]) h.prop(m.prop, s * 12.15, z); bake(g);
-    scene.add(g);
+    reseed(7 + Object.keys(MAPS).indexOf(k) * 101); const g = new T.Group(), h = scenery(g), l = looks[k] = { g, mats: m.make() }; m.decor(h); h.scatter(m.litter);
+    for (const s of [-1, 1]) for (const z of [-3.4, -8.4, -12.6, -17.3]) h.prop(m.prop, s * 12.15, z); bake(g); bake(g.userData.fine); g.add(g.userData.fine); l.lights = h.lights;
+    scene.add(g); if (h.drift) l.drift = h.drift;
   }
   for (const [n, l] of Object.entries(looks)) l.g.visible = n === k;
   for (const [n, q] of Object.entries(looks[k].mats)) { Object.assign(S[n], q); S[n].metalness = n === 'floor' ? 0 : m.metal; S[n].roughness = 1; S[n].normalScale.setScalar(n === 'floor' ? 0.6 : 0.9); S[n].needsUpdate = true; }
-  const [c, power, x, y, z] = m.sun; sun.color.set(c); sun.intensity = power * 1.25; sun.position.set(x * 2, y * 2, z * 2 - 9); sunDir.set(x, y, z).normalize();
+  const [c, power, x, y, z] = m.sun; sun.color.set(c); sun.intensity = power * 1.25; sun.position.set(x * 2, y * 2, z * 2 - 9); sunDir.set(x, y, z).normalize(); sunView.value.copy(sunDir);
   hemi.color.set(m.hemi[0]); hemi.groundColor.set(m.hemi[1]); hemi.intensity = m.hemi[2] * 0.62; scene.fog.color.set(m.fog[0]); scene.fog.near = m.fog[1]; scene.fog.far = m.fog[2]; snow.material.color.set(m.motes[0]).multiplyScalar(k === 'ruins' || k === 'roofs' ? 2.5 : 1); snow.material.size = m.motes[1]; drift = m.motes[2]; snow.geometry.setDrawRange(0, k === 'harbour' ? 500 : 170);
   const u = sky.material.uniforms; u.top.value.set(m.sky[0]); u.low.value.set(m.sky[1]); u.sun.value.copy(sunDir); u.sunCol.value.set(c); u.cloud.value = m.cloud; u.stars.value = m.stars || 0;
   if (!looks[k].env) { const s = new T.Scene(); s.add(sky); looks[k].env = pmrem.fromScene(s, 0, 1, 200).texture; scene.add(sky); }
-  scene.environment = looks[k].env; scene.environmentIntensity = 0.55; gfx.look(m, sunDir); if (hq != null) gfx.set(hq);
+  scene.environment = looks[k].env; scene.environmentIntensity = 0.55; gfx.look(m, sunDir); gfx.lamps(looks[k].lights, m.lampK ?? 1); if (hq != null) { gfx.set(hq); looks[k].g.userData.fine.visible = hq > 0; }
 }
 const shell = new T.MeshBasicMaterial();
 function makeBot() {   // the hit areas: plain invisible shapes inside the figure
@@ -120,6 +123,7 @@ function makeBot() {   // the hit areas: plain invisible shapes inside the figur
   const hit = (geo, x, y) => { const o = new T.Mesh(geo, shell); o.position.set(x, y, 0); o.visible = false; g.add(o); return o; }, cyl = (a, b, h, x, y) => hit(new T.CylinderGeometry(a, b, h, 20), x, y);
   const head = hit(new T.SphereGeometry(0.14, 24, 18), 0, 1.6), parts = [head, cyl(0.24, 0.17, 0.52, 0, 1.17), cyl(0.16, 0.14, 0.2, 0, 0.83), cyl(0.09, 0.07, 0.75, -0.1, 0.38), cyl(0.09, 0.07, 0.75, 0.1, 0.38)];
   for (const s of [-1, 1]) cyl(0.075, 0.065, 0.3, s * 0.255, 1.22).rotation.z = s * 0.2, parts.push(g.children[g.children.length - 1]);
+  for (const s of [-1, 1]) { const o = cyl(0.045, 0.045, 0.34, s * 0.256, 0.93); o.position.z = 0.04; o.rotation.x = -0.4; parts.push(o); }
   return { g, head, parts, pose: fig.pose, up: false, seen: null, run: null };
 }
 const bots = [makeBot(), makeBot()];
@@ -272,22 +276,22 @@ function grade(t, hit, hs, saw) {
 const avg = (k, l) => { const a = l.map(s => s[k]).filter(v => v != null); return a.length ? a.reduce((x, y) => x + y) / a.length : null; };
 function tally() {
   const ok = shots.filter(s => s.ok).length, n = shots.length, l = mode === 'test' ? shots : shots.slice(-20);
-  $('score').textContent = mode === 'test' ? `Shot ${n} of 20` : n ? `${Math.round(ok / n * 100)}% clean stops` : 'Clean stops';
+$('score').textContent = n ? `${Math.round(ok / n * 100)}%` : '0%'; $('count').textContent = mode === 'test' ? `${n} of 20` : n; $('pace').textContent = `${Math.round(avg('delay', shots.filter(s => s.ok)) ?? 0)} ms`;
   $('dots').replaceChildren(...Array.from({ length: 20 }, (_, i) => { const e = document.createElement('i'); if (l[i]) e.className = l[i].ok ? 'y' : 'n'; return e; }));
 }
 
 /* ---------- last strafe chart ---------- */
 function chart(at, r, max, saw) {
-  const c = $('chart'), W = c.width = c.clientWidth, H = c.height = c.clientHeight, x = c.getContext('2d');
+  $('last').classList.remove('none'); const c = $('chart'), W = c.width = c.clientWidth, H = c.height = c.clientHeight, x = c.getContext('2d');
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize), lab = rem * 1.6, row = rem * 1.1, base = H - 2 * (row + rem * 0.35) - 4;
   const end = at + 40, start = Math.min(at - 420, (r.delay != null ? at - Math.min(r.delay, 900) : at) - 180), X = t => lab + (t - start) / (end - start) * (W - lab);
   const Y = v => base - Math.abs(v) / max * (base - 6);
-  x.fillStyle = '#21504f'; x.fillRect(lab, Y(DEADZONE * max), W - lab, base - Y(DEADZONE * max));
-  x.fillStyle = '#7fe0d4'; x.font = `600 ${rem * 0.93}px Barlow`; x.textBaseline = 'bottom'; x.fillText('Accurate', lab + 5, base - 3);
+  x.fillStyle = 'rgba(99,210,195,.22)'; x.fillRect(lab, Y(DEADZONE * max), W - lab, base - Y(DEADZONE * max));
+  x.fillStyle = '#63d2c3'; x.font = `600 ${rem * 0.93}px Barlow`; x.textBaseline = 'bottom'; x.fillText('Accurate', lab + 5, base - 3);
   x.save(); x.beginPath(); x.rect(lab, 0, W - lab, H); x.clip();
   x.beginPath(); trace.forEach(([t, v], i) => i ? x.lineTo(X(t), Y(v)) : x.moveTo(X(t), Y(v))); x.strokeStyle = '#fff'; x.lineWidth = 3; x.lineJoin = 'round'; x.stroke();
-  [-1, 1].forEach((k, i) => { const y = base + rem * 0.35 + i * (row + rem * 0.35); x.fillStyle = '#4c383b'; x.fillRect(lab, y, W - lab, row); x.fillStyle = '#fff'; for (const l of log) if (l.k === k) x.fillRect(X(l.dn), y, X(l.up ?? end) - X(l.dn), row); });
-  x.fillStyle = r.ok ? '#7fe0d4' : '#ff5c68'; x.fillRect(X(at) - 1.5, 0, 3, H); x.restore();
+  [-1, 1].forEach((k, i) => { const y = base + rem * 0.35 + i * (row + rem * 0.35); x.fillStyle = 'rgba(255,255,255,.14)'; x.fillRect(lab, y, W - lab, row); x.fillStyle = '#fff'; for (const l of log) if (l.k === k) x.fillRect(X(l.dn), y, X(l.up ?? end) - X(l.dn), row); });
+  x.fillStyle = r.ok ? '#63d2c3' : '#ff6470'; x.fillRect(X(at) - 1.5, 0, 3, H); x.restore();
   x.fillStyle = '#fff'; x.font = `700 ${rem * 1.1}px Saira`; x.textBaseline = 'middle'; ['A', 'D'].forEach((k, i) => x.fillText(k, 2, base + rem * 0.35 + row / 2 + i * (row + rem * 0.35)));
   const f = v => v == null ? 'None' : `${Math.round(v)} ms`;
   $('nums').replaceChildren(...[['Key swap gap', f(r.gap)], ['Let go to shot', f(r.delay)], ['Saw them to shot', f(saw)], ['Speed at shot', `${Math.round(Math.abs(pace()) / max * 100)}%`]].map(([a, b]) => { const d = document.createElement('div'), t = document.createElement('dt'), v = document.createElement('dd'); t.textContent = a; v.textContent = b; d.append(t, v); return d; }));
@@ -297,20 +301,38 @@ function chart(at, r, max, saw) {
 let locking = false, played = null, screen = 'title', left = -1e9;
 const canResume = () => mode === 'practice' && shots.length > 0 && played === cfg.scene;
 const label = () => { $('practiceText').textContent = canResume() ? 'Continue practice' : 'Practice'; };
-const FOCUS = { title: 'play', setup: 'practice', settings: 'back2' };
-function show(n) { screen = n; document.body.dataset.screen = n; $('msg').textContent = ''; $(FOCUS[n]).focus({ preventScroll: true }); size(); }
+const FOCUS = { title: 'play', setup: 'practice', settings: 'sens', progress: 'proScene', results: 'again' };
+const nameOf = k => (SCENARIOS[k] || MIX).name, testsOf = k => cfg.hist.filter(h => !k || h.scene === k), msText = v => v == null ? 'None yet' : `${Math.round(v)} ms`;
+function show(n) {
+  screen = n; document.body.dataset.screen = n; $('msg').textContent = ''; for (const k of ['setup', 'progress', 'settings']) $(`tab-${k}`).setAttribute('aria-current', k === n ? 'page' : 'false');
+  if (n === 'setup') info(); if (n === 'progress') progress(); $(FOCUS[n]).focus({ preventScroll: true }); size();
+}
 function cards(host, list, cur, key, extra) {
   $(host).replaceChildren(...list.map(([k, q]) => {
     const b = document.createElement('button'), n = document.createElement('b'); b.type = 'button'; b.id = `${host === 'scenes' ? 'sc' : 'map'}-${k}`; b.setAttribute('aria-pressed', k === cur);
-    if (q.swatch) { const w = document.createElement('i'); w.style.background = `linear-gradient(180deg,${q.swatch[0]} 0 38%,${q.swatch[1]} 38% 72%,${q.swatch[2]} 72%)`; b.append(w); }
-    n.textContent = q.name; b.append(n); if (q.about) { const a = document.createElement('span'); a.textContent = q.about; b.append(a); }
-    if (extra?.(k)) { const m = document.createElement('small'); m.textContent = extra(k); b.append(m); }
-    b.onclick = () => { cfg[key] = k; save(); showScenes(); label(); $(b.id).focus({ preventScroll: true }); }; return b;
+    if (q.swatch) { const w = document.createElement('i'); w.style.backgroundImage = `url(img/${k}.webp),linear-gradient(180deg,${q.swatch.join()})`; b.append(w); }
+    n.textContent = q.name; b.append(n); const m = extra?.(k); if (m) { const e = document.createElement('small'); e.textContent = m; b.append(e); } if (q.about) { const a = document.createElement('span'); a.textContent = q.about; b.append(a); }
+    b.onclick = () => { cfg[key] = k; save(); showScenes(); label(); info(); $(b.id).focus({ preventScroll: true }); }; return b;
   }));
 }
+function info() {   // the panel about the chosen scenario
+  const k = cfg.scene, l = testsOf(k), b = cfg.bests[k]; $('infoName').textContent = nameOf(k); $('infoAbout').textContent = (SCENARIOS[k] || MIX).about;
+  tiles($('infoStats'), [['Best test', b ? `${b.ok} of 20` : 'None yet'], ['Tests finished', `${l.length}`]]);
+  plot($('infoPlot'), l.slice(-20).map((h, i) => ({ y: h.ok, tip: `${h.ok} of 20 clean stops` })), { max: 20, ticks: [0, 10, 20], label: 'Clean stops in your last tests' });
+}
+const when = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+function progress() {
+  const sel = $('proScene'), k = sel.value; sel.replaceChildren(...[['', 'All scenarios'], ...[...Object.keys(SCENARIOS), 'mix'].map(k => [k, nameOf(k)])].map(([v, t]) => new Option(t, v))); sel.value = k || '';
+  const l = testsOf(k), ten = l.slice(-10), any = l.length > 0; $('proNone').hidden = any; for (const id of ['proStats', 'proPlots', 'proTable']) $(id).style.display = any ? '' : 'none'; if (!any) return;
+  tiles($('proStats'), [['Tests finished', `${l.length}`], ['Best test', `${Math.max(...l.map(h => h.ok))} of 20`], ['Average clean stops', mean(ten.map(h => h.ok)).toFixed(1), `last ${ten.length} of your tests`], ['Average let go to shot', msText(mean(ten.map(h => h.delay))), 'clean stops only']]);
+  const p = l.slice(-40), top = Math.max(200, Math.ceil(Math.max(...p.map(h => h.delay || 0)) / 100) * 100);
+  plot($('proOk'), p.map(h => ({ y: h.ok, tip: `${when(h.t)}: ${h.ok} of 20` })), { max: 20, ticks: [0, 5, 10, 15, 20], label: 'Clean stops per test' }); plot($('proMs'), p.map(h => ({ y: h.delay, tip: `${when(h.t)}: ${msText(h.delay)}` })), { max: top, ticks: [0, top / 2, top], label: 'Average time to a clean shot per test' });
+  $('proTable').tBodies[0].replaceChildren(...l.slice(-12).reverse().map(h => { const r = document.createElement('tr'); for (const t of [when(h.t), nameOf(h.scene), `${h.ok} of 20`, `${h.hit}`, msText(h.delay), msText(h.gap)]) r.insertCell().textContent = t; return r; }));
+}
+$('proScene').onchange = progress;
 const pickMap = () => { const l = Object.keys(MAPS).filter(k => k !== onMap); return l[Math.floor(Math.random() * l.length)]; };
 function showScenes() {
-  cards('scenes', [...Object.entries(SCENARIOS), ['mix', MIX]], cfg.scene, 'scene', k => cfg.bests[k] && `Best test: ${cfg.bests[k].ok} of 20`); cards('maps', [...Object.entries(MAPS), ['random', RANDOM]], cfg.map, 'map');
+  cards('scenes', [...Object.entries(SCENARIOS), ['mix', MIX]], cfg.scene, 'scene', k => cfg.bests[k] && `${cfg.bests[k].ok}/20`); cards('maps', [...Object.entries(MAPS), ['random', RANDOM]], cfg.map, 'map');
   layout(cfg.scene === 'mix' ? 'hidden' : cfg.scene); if (cfg.map !== 'random') dress(cfg.map); else if (!onMap) dress(pickMap());
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -323,15 +345,15 @@ async function start(m) {
   if (!document.pointerLockElement) { $('msg').textContent = 'The mouse was not ready. Wait a second and try again.'; locking = false; return; }
   locking = false; if (!document.pointerLockElement) return;
   const resume = m === 'practice' && canResume();
-  mode = m; played = cfg.scene; if (!resume) { shots = []; body.x = body.z = 0; yaw = pitch = 0; fx.clear(); $('nums').replaceChildren(); $('chart').width = $('chart').width; }
+  mode = m; played = cfg.scene; if (!resume) { shots = []; body.x = body.z = 0; yaw = pitch = 0; fx.clear(); $('nums').replaceChildren(); $('last').classList.add('none'); }
   if (cfg.map === 'random' && !resume) dress(pickMap());
   body.vx = body.vz = 0; clock = performance.now(); trace = [[clock, 0]]; log = []; peek = null; lastShot = clock; due = null; waves = 0; follow = false;
   if (cfg.scene !== 'mix') layout(cfg.scene); wave(clock); tally(); say('', '', resume ? '' : cfg.scene === 'mix' ? MIX.about : sc.about);
-  document.activeElement?.blur(); document.body.classList.add('play'); playing = true; $('result').hidden = true; size();
+  document.activeElement?.blur(); document.body.classList.add('play'); playing = true; size();
 }
 function stop() {
   if (!playing) return; letGo(); playing = false; document.body.classList.remove('play'); left = performance.now();
-  label(); showScenes(); show('setup');
+  label(); showScenes(); show('setup'); $('last').classList.toggle('none', !shots.length);
 }
 function finish() {
   const ok = shots.filter(s => s.ok).length, hit = shots.filter(s => s.hit).length, d = avg('delay', shots.filter(s => s.ok));
@@ -339,23 +361,29 @@ function finish() {
   const worst = Object.entries(c).sort((a, b) => b[1] - a[1])[0], old = cfg.bests[cfg.scene];
   const tip = !worst ? 'Every stop was clean. Work on clicking sooner.' : { early: 'Most misses were clicks before you had stopped.', overheld: 'Most misses came from holding the second key too long.', running: 'Most misses were shots with the strafe key still down.', nocounter: 'Most misses were stops without tapping the opposite key.', gone: 'Most misses were enemies who got back to cover.' }[worst[0]];
   if (!old || ok > old.ok || (ok === old.ok && hit > old.hit)) { cfg.bests[cfg.scene] = { ok, hit }; save(); }
-  const el = $('result'), b = document.createElement('b'), p = document.createElement('span'); b.textContent = `${(SCENARIOS[cfg.scene] || MIX).name}: ${ok} of 20 clean stops`;
-  p.textContent = `${hit} hit the target.${d ? ` Average time from letting go to a clean shot: ${Math.round(d)} ms.` : ''} ${tip}${old ? ` Your best before this was ${old.ok}.` : ''}`;
-  el.replaceChildren(b, p); stop(); el.hidden = false; document.exitPointerLock();
+  const sum = summary(shots, cfg.scene, onMap), all = [...shots], again = mode; cfg.hist.push(sum); if (cfg.hist.length > 400) cfg.hist.shift(); save();
+  $('resName').textContent = `${nameOf(cfg.scene)}, ${MAPS[onMap].name}`; $('resScore').textContent = `${ok} of 20 clean stops`; $('resBest').textContent = !old ? 'Your first test here.' : ok > old.ok ? `New best. It was ${old.ok}.` : `Your best is ${old.ok}.`;
+  tiles($('resStats'), [['Hits', `${hit} of 20`], ['Let go to shot', d == null ? 'No clean stops' : msText(d), 'average of clean stops'], ['Saw them to shot', sum.saw == null ? 'No hits' : msText(sum.saw), 'average of hits'], ['Key swap gap', msText(sum.gap), 'average']]);
+  const bars = Object.entries(c).sort((a, b) => b[1] - a[1]); $('resWhy').replaceChildren(...bars.map(([k, n]) => { const r = document.createElement('div'), a = document.createElement('span'), v = document.createElement('b'), i = document.createElement('i'); a.textContent = WHY[k] || k; v.textContent = n; i.style.width = `${n / 20 * 100}%`; r.append(a, v, i); return r; })); $('result').textContent = tip;
+  stop(); show('results'); const top = Math.max(300, Math.ceil(Math.max(...all.map(s => Math.min(900, s.delay || 0))) / 100) * 100);
+  plot($('resPlot'), all.map((s, i) => ({ y: s.delay == null ? null : Math.min(top, s.delay), ok: s.ok, tip: `Shot ${i + 1}: ${s.delay == null ? 'no strafe key let go' : msText(s.delay)}, ${s.ok ? 'clean' : (WHY[s.kind] || '').toLowerCase()}` })), { max: top, ticks: [0, top / 2, top], line: false, label: 'Time from letting go to each shot' });
+  document.exitPointerLock();
 }
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) stop(); });
 addEventListener('mousedown', e => { if (playing && e.button === 0) shoot(e.timeStamp); });
 $('practice').onclick = () => start('practice'); $('test').onclick = () => start('test'); $('quit').onclick = () => window.close();
-$('play').onclick = () => show('setup'); $('toSettings').onclick = () => show('settings'); $('back1').onclick = $('back2').onclick = () => show('title');
+$('play').onclick = $('tab-setup').onclick = $('toSetup').onclick = () => show('setup'); $('toSettings').onclick = $('tab-settings').onclick = () => show('settings'); $('toProgress').onclick = $('tab-progress').onclick = () => show('progress'); $('home').onclick = () => show('title');
+$('again').onclick = () => start('test'); $('toPractice').onclick = () => { shots = []; start('practice'); };
+for (const k of ['blur', 'film']) { $(k).checked = cfg[k]; $(k).onchange = e => { cfg[k] = e.target.checked; save(); gfx.style?.(cfg.blur, cfg.film); }; }
 addEventListener('keydown', e => {
   if (playing || locking) return; const el = document.activeElement, field = /INPUT|SELECT/.test(el?.tagName);
   if (e.key === 'Enter') {
     if (e.repeat) return e.preventDefault(); if (field) return;
-    if (el?.closest('#scenes,#maps') || (screen !== 'settings' && el?.tagName !== 'BUTTON' && el?.tagName !== 'SUMMARY')) { e.preventDefault(); if (screen === 'title') show('setup'); else start('practice'); }
-  } else if (e.key === 'Escape' && !e.repeat && performance.now() - left > 500) { if (screen !== 'title') show('title'); }
+    if (el?.closest('#scenes,#maps') || (!['settings', 'progress'].includes(screen) && el?.tagName !== 'BUTTON' && el?.tagName !== 'SUMMARY')) { e.preventDefault(); if (screen === 'title') show('setup'); else start(screen === 'results' ? 'test' : 'practice'); }
+  } else if (e.key === 'Escape' && !e.repeat && performance.now() - left > 500) { if (screen !== 'title') show(screen === 'results' ? 'setup' : 'title'); }
   else if (/^Arrow/.test(e.key) && !field) { const l = [...document.querySelectorAll(`#${screen} button:not([disabled])`)], i = l.indexOf(el), n = /Down|Right/.test(e.key) ? 1 : -1; e.preventDefault(); l[(i + n + l.length) % l.length]?.focus(); }
 });
-$('gfx').onchange = e => { cfg.gfx = e.target.value; save(); slow = 0; quality(cfg.gfx !== 'low'); };
+$('gfx').onchange = e => { cfg.gfx = e.target.value; save(); slow = 0; quality(TIER[cfg.gfx]); };
 
 /* ---------- updates ---------- */
 const tr = window.trainer;
@@ -381,17 +409,18 @@ if (tr) {
 /* ---------- frame ---------- */
 function size() {
   renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight;
-  if (!playing && screen === 'setup' && innerWidth > 900) cam.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.29, 0, innerWidth, innerHeight); else cam.clearViewOffset(); cam.updateProjectionMatrix();
+  if (!playing && screen === 'setup') cam.setViewOffset(innerWidth, innerHeight, innerWidth * 0.02, innerHeight * 0.1, innerWidth, innerHeight); else cam.clearViewOffset(); cam.updateProjectionMatrix();
 }
 let slow = 0, last = 0, still = '', probe = cfg.frame ? null : [];
-function quality(h) { hq = h; gfx.set(h); $('gfxNote').textContent = cfg.gfx === 'auto' ? h || probe ? 'Using full graphics.' : 'Using fast graphics, because full graphics ran slowly here.' : ''; }
-showCfg(); showScenes(); $('gfx').value = cfg.gfx; quality(cfg.gfx !== 'low' && !probe); show('title'); addEventListener('resize', size);
+const TIER = { auto: 2, high: 2, mid: 1, low: 0 };
+function quality(h) { hq = h; slow = 0; gfx.set(h); if (onMap) looks[onMap].g.userData.fine.visible = h > 0; $('gfxNote').textContent = cfg.gfx === 'auto' ? h > 1 || probe ? 'Using full graphics.' : `Using ${h ? 'balanced' : 'fast'} graphics, because ${h ? 'full' : 'balanced'} graphics ran slowly here.` : ''; }
+showCfg(); showScenes(); $('gfx').value = cfg.gfx; quality(probe ? 0 : TIER[cfg.gfx]); show('title'); addEventListener('resize', size);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let shownV = 0, fpsAt = 0, fpsN = 0, stride = 0;
 function frame(now) {   // the display's own frame time keeps strafing even
   const s = { ...body }, dt = now - last; last = now;
-  if (probe) { if (now > 1500) probe.push(dt); if (now > 2700 && probe.length > 20) { cfg.frame = probe.sort((a, b) => a - b)[probe.length >> 1]; save(); probe = null; quality(cfg.gfx !== 'low'); } else if (now > 4000) { probe = null; quality(cfg.gfx !== 'low'); } }   // first run: how fast can this screen go?
-  if (cfg.gfx === 'auto' && hq && !probe && document.hasFocus() && now > 5000 && dt < 2000) { const ok = Math.max(8, Math.min(20.5, (cfg.frame || 16.7) * 1.25)); slow = Math.max(0, slow + (dt > ok ? Math.min(dt, 300) : -2 * dt)); if (slow > 1200) quality(false); }   // full graphics must keep up
+  if (probe) { if (now > 1500) probe.push(dt); if (now > 2700 && probe.length > 20) { cfg.frame = probe.sort((a, b) => a - b)[probe.length >> 1]; save(); probe = null; quality(TIER[cfg.gfx]); } else if (now > 4000) { probe = null; quality(TIER[cfg.gfx]); } }   // first run: how fast can this screen go?
+  if (cfg.gfx === 'auto' && hq && !probe && document.hasFocus() && now > 5000 && dt < 2000) { const ok = Math.max(8, Math.min(20.5, (cfg.frame || 16.7) * 1.25)); slow = Math.max(0, slow + (dt > ok ? Math.min(dt, 300) : -2 * dt)); if (slow > 1200) quality(hq - 1); }   // full graphics must keep up
   if (playing) {
     move(s, wish(), Math.max(0, now - clock), top(), accel()); room(s); s.v = Math.hypot(s.vx, s.vz); shownV = signed(s.vx, s.vz);
     stride = s.v > gun().run * (WALK + 0.05) ? stride + s.v * dt / 1000 : 0; if (stride > 1.75) { stride -= 1.75; sound('step'); }
@@ -401,13 +430,13 @@ function frame(now) {   // the display's own frame time keeps strafing even
     $('mps').textContent = Math.abs(s.v).toFixed(1); $('fill').style.transform = `scaleX(${f})`; $('speed').classList.toggle('fast', fast); $('state').textContent = fast ? 'Too fast to shoot' : 'Accurate';
     cam.position.set(s.x, EYE, s.z); cam.rotation.set(pitch, yaw, 0);
   } else { const t = calm ? 0 : now / 1000; cam.position.set(2.6 * Math.sin(t * 0.16) + 0.6, 1.75 + 0.05 * Math.sin(t * 0.5), 0.4); cam.rotation.set(0.05, -0.1 * Math.sin(t * 0.16 + 0.5), 0); }
-  hands.root.visible = playing; hands.light.visible = hq; hands.update(dt, playing ? sideways(s.vx, s.vz) : 0, yaw, pitch, playing ? s.v : 0); fx.update(dt);
+  hands.root.visible = playing; hands.light.visible = hq > 0; hands.update(dt, playing ? sideways(s.vx, s.vz) : 0, yaw, pitch, playing ? s.v : 0); fx.update(dt);
   for (const b of bots) if (b.up) { b.g.rotation.y = Math.round(Math.atan2(cam.position.x - b.g.position.x, cam.position.z - b.g.position.z) * 16) / 16; b.pose(now / 1000, b.run ? b.run.v : 0); }
   { const p = snow.geometry.attributes.position, d = Math.min(0.1, dt / 1000), w = drift > 0.5 ? 0.1 : 0.22; for (let i = 0; i < snow.geometry.drawRange.count; i++) { let y = p.getY(i) - d * drift * (0.8 + (i % 5) * 0.13); if (y < 0) y += 8; else if (y > 8) y -= 8; p.setY(i, y); p.setX(i, p.getX(i) + d * w * Math.sin(now / 1900 + i)); } p.needsUpdate = true; }
   const key = (fx.falling() ? now : '') + onMap + shown + hq + bots.map(b => b.g.visible ? [...b.g.position, b.g.rotation.x, b.g.rotation.y, b.g.rotation.z].join() : '').join('|'); if (key !== still) { still = key; renderer.shadowMap.needsUpdate = true; }   // shadows are only redrawn when something moved
   if (++fpsN && now - fpsAt > 500) { $('fps').textContent = `${Math.round(fpsN * 1000 / (now - fpsAt))} fps`; fpsAt = now; fpsN = 0; }
-  gfx.render(now / 1000); requestAnimationFrame(frame);
+  if (hq) looks[onMap].drift?.(now / 1000, dt / 1000); gfx.focus(playing); gfx.render(now / 1000); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame); tr?.ready();
 
-globalThis.__cst = () => ({ x: cam.position.x, z: cam.position.z, v: shownV, yaw, pitch, scene: shown, map: onMap, hq, screen, calls: gfx.calls(), tris: renderer.info.render.triangles, bots: bots.filter(b => b.up).map(b => ({ x: b.g.position.x, z: b.g.position.z, seen: b.seen != null })) });   // read-only, for the automated check
+globalThis.__cst = () => ({ x: cam.position.x, z: cam.position.z, v: shownV, yaw, pitch, scene: shown, map: onMap, hq: hq > 0, level: hq, screen, calls: gfx.calls(), tris: renderer.info.render.triangles, bots: bots.filter(b => b.up).map(b => ({ x: b.g.position.x, z: b.g.position.z, seen: b.seen != null })) });   // read-only, for the automated check

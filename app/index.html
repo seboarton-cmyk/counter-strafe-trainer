@@ -5,45 +5,49 @@
 <canvas id="scene"></canvas>
 <div id="cross" class="cross"><i></i><i></i><i></i><i></i><i></i></div>
 <section id="hud">
+  <div id="tally"><div><span>Clean stops</span><b id="score"></b></div><div><span>Shots</span><b id="count">0</b></div><div><span>Let go to shot</span><b id="pace">0 ms</b></div><div><span>Frame rate</span><b id="fps">0 fps</b></div><div id="dots"></div></div>
   <div id="verdict"><strong></strong><span></span></div>
-  <div id="last"><h2>Last strafe</h2><canvas id="chart"></canvas><dl id="nums"></dl></div>
-  <div id="keys"><kbd id="kW">W</kbd><div><kbd id="kA">A</kbd><kbd id="kS">S</kbd><kbd id="kD">D</kbd></div></div>
-  <div id="speed"><b><span id="mps">0.0</span> m/s</b><div class="bar"><i id="fill"></i><u></u></div><small id="state">Accurate</small></div>
-  <div id="tally"><span id="score"></span><div id="dots"></div><span id="fps"></span></div>
+  <div id="last"><canvas id="chart"></canvas><dl id="nums"></dl></div>
+  <div id="move"><div id="keys"><kbd id="kW">W</kbd><kbd id="kA">A</kbd><kbd id="kS">S</kbd><kbd id="kD">D</kbd></div>
+  <div id="speed"><b><span id="mps">0.0</span> m/s</b><small id="state">Accurate</small><div class="bar"><i id="fill"></i><u></u></div></div></div>
 </section>
 <main id="menu">
+  <header id="bar"><button id="home" type="button" aria-label="Main menu"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><path d="M20 9 6 24l14 15h7L13 24 27 9z"/><path class="b" d="M28 9l14 15-14 15h-7l14-15L21 9z" transform="translate(6 0) scale(.86) translate(1 4)"/></svg><span>Counter Strafe Trainer</span></button>
+    <nav id="tabs"><button id="tab-setup" type="button">Play</button><button id="tab-progress" type="button">Progress</button><button id="tab-settings" type="button">Settings</button></nav>
+    <div id="update"><span id="upMsg" role="status"></span><button id="upBtn" class="quiet" type="button">Check for updates</button><span id="ver"></span></div></header>
   <section id="title">
-    <h1>Counter<br>Strafe<br>Trainer</h1>
-    <p class="press">Press Enter to start</p>
-    <nav><button id="play" type="button">Play</button><button id="toSettings" type="button">Settings</button><button id="quit" type="button">Quit</button></nav>
-    <footer><div id="update"><span id="ver"></span><button id="upBtn" class="quiet" type="button">Check for updates</button><span id="upMsg" role="status"></span></div><p class="copy">Copyright © 2026 seboarton-cmyk. All rights reserved. Unofficial, not connected to Riot Games.</p></footer>
+    <div class="lead"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><path d="M20 9 6 24l14 15h7L13 24 27 9z"/><path class="b" d="M28 9l14 15-14 15h-7l14-15L21 9z" transform="translate(6 0) scale(.86) translate(1 4)"/></svg><h1>Counter Strafe<br>Trainer</h1>
+    <nav><button id="play" type="button">Play <kbd>Enter</kbd></button><button id="toProgress" type="button">Progress</button><button id="toSettings" type="button">Settings</button><button id="quit" type="button">Quit</button></nav>
+    <p class="press">Press Enter to start</p></div>
+    <p class="copy">Copyright © 2026 seboarton-cmyk. All rights reserved. Unofficial, not connected to Riot Games.</p>
   </section>
   <section id="setup">
-    <h2>Pick a scenario</h2>
-    <div id="result" hidden></div>
-    <div id="scenes" role="group" aria-label="Scenario"></div>
-    <h2>Pick a map</h2>
-    <div id="maps" role="group" aria-label="Map"></div>
-    <p class="hint">Strafe with A or D, let go, tap the opposite key, and click once you have stopped. W and S also move you, and Shift walks.</p>
-    <div class="row"><button id="practice" class="main" type="button"><span id="practiceText">Practice</span> <small>Enter</small></button><button id="test" type="button">20-shot test</button><button id="back1" class="quiet" type="button">Back</button></div>
-    <p id="msg" role="status"></p>
-    <p class="hint">Press Esc while playing to come back here.</p>
+    <div class="side"><h2>Scenarios</h2><div id="scenes" role="group" aria-label="Scenario"></div></div>
+    <div id="mapRow"><h2>Map</h2><div id="maps" role="group" aria-label="Map"></div></div>
+    <div class="side" id="info"><h2 id="infoName"></h2><p id="infoAbout"></p><dl id="infoStats" class="tiles"></dl><h3>Clean stops in your last tests</h3><div id="infoPlot" class="plot"></div>
+      <div class="go"><p id="msg" role="status"></p><button id="practice" class="main" type="button"><span id="practiceText">Practice</span><kbd>Enter</kbd></button><button id="test" type="button">20-shot test</button>
+      <p class="hint">Strafe with A or D, let go, tap the opposite key, and click once you have stopped. W and S also move, Shift walks, and Esc brings you back here.</p></div></div>
   </section>
-  <section id="settings">
-    <h2>Settings</h2>
+  <section id="results"><div class="page">
+    <div class="head"><div><p id="resName"></p><h2 id="resScore"></h2><p id="resBest"></p></div><div class="row"><button id="again" class="main" type="button">Test again<kbd>Enter</kbd></button><button id="toPractice" type="button">Practice</button><button id="toSetup" type="button">Scenarios</button></div></div>
+    <dl id="resStats" class="tiles"></dl>
+    <div class="two"><div><h3>Time from letting go to each shot, in ms</h3><p class="key"><i class="k-ok"></i>Clean stop <i class="k-bad"></i>Not clean</p><div id="resPlot" class="plot tall"></div></div><div><h3>What went wrong</h3><div id="resWhy"></div><p id="result"></p></div></div>
+  </div></section>
+  <section id="progress"><div class="page">
+    <div class="head"><h2>Progress</h2><label>Scenario <select id="proScene"></select></label></div>
+    <dl id="proStats" class="tiles"></dl><p id="proNone">Finish a 20-shot test and it shows up here.</p>
+    <div class="two" id="proPlots"><div><h3>Clean stops per test, out of 20</h3><div id="proOk" class="plot tall"></div></div><div><h3>Average time from letting go to a clean shot, in ms</h3><div id="proMs" class="plot tall"></div></div></div>
+    <table id="proTable"><thead><tr><th>When</th><th>Scenario</th><th>Clean stops</th><th>Hits</th><th>Let go to shot</th><th>Key swap gap</th></tr></thead><tbody></tbody></table>
+  </div></section>
+  <section id="settings"><div class="page"><h2>Settings</h2>
     <form>
-      <div><label for="gun">Weapon speed</label><select id="gun"><option value="phantom">Rifle, 5.4 m/s</option><option value="vandal">Rifle, slower fire, 5.4 m/s</option><option value="classic">Pistol, 5.73 m/s</option></select>
-      <label for="sens">Valorant sensitivity</label><input id="sens" type="number" min="0.01" max="10" step="0.01">
-      <span class="lab">Crosshair</span>
-      <div id="crossRow"><div id="crossView"><div class="cross"><i></i><i></i><i></i><i></i><i></i></div></div>
+      <fieldset><legend>Game</legend><label for="sens">Valorant sensitivity</label><input id="sens" type="number" min="0.01" max="10" step="0.01"><label for="gun">Weapon speed</label><select id="gun"><option value="phantom">Rifle, 5.4 m/s</option><option value="vandal">Rifle, slower fire, 5.4 m/s</option><option value="classic">Pistol, 5.73 m/s</option></select><label for="build">Time to reach full speed: <output id="buildOut"></output></label><input id="build" type="range" min="140" max="400" step="4"><button id="reset" class="quiet" type="button">Reset to 264 ms</button><label class="tick" id="mustRow"><input id="must" type="checkbox"> Punish shots without a counter strafe</label></fieldset>
+      <fieldset><legend>Crosshair</legend><div id="crossRow"><div id="crossView"><div class="cross"><i></i><i></i><i></i><i></i><i></i></div></div>
         <div><div id="crossCol" role="group" aria-label="Crosshair colour"></div>
         <label for="crossSize">Size</label><input id="crossSize" type="range" min="3" max="16" step="1">
-        <label class="tick"><input id="crossDot" type="checkbox"> Centre dot</label></div></div>
-      <label class="tick" id="mustRow"><input id="must" type="checkbox"> Punish shots without a counter strafe</label></div>
-      <div><label for="gfx">Graphics</label><select id="gfx"><option value="auto">Automatic</option><option value="high">Full</option><option value="low">Fast, for the highest frame rate</option></select><p class="hint" id="gfxNote"></p>
-      <label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.05">
-      <label for="build">Time to reach full speed: <output id="buildOut"></output></label><input id="build" type="range" min="140" max="400" step="4">
-      <button id="reset" class="quiet" type="button">Reset to 264 ms</button><p class="hint">F11 switches full screen.</p></div>
+        <label class="tick"><input id="crossDot" type="checkbox"> Centre dot</label></div></div></fieldset>
+      <fieldset><legend>Video</legend><label for="gfx">Graphics</label><select id="gfx"><option value="auto">Automatic</option><option value="high">Full, every effect</option><option value="mid">Balanced</option><option value="low">Fast, for the highest frame rate</option></select><p class="hint" id="gfxNote"></p><label class="tick"><input id="blur" type="checkbox"> Depth of field</label><label class="tick"><input id="film" type="checkbox"> Cinematic color</label><p class="hint">F11 switches full screen.</p></fieldset>
+      <fieldset><legend>Sound</legend><label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.05"></fieldset>
     </form>
     <details><summary>Which numbers are from Valorant?</summary>
       <ul>
@@ -53,7 +57,6 @@
         <li><b>Stricter than Valorant:</b> if you stop without tapping the opposite key, your shot sprays and counts as a miss. In Valorant, just letting go also makes you accurate, about 6 ms later. You can turn this off. Also, any shot fired above 27.5% speed sprays across the full running spread and can't hit. In Valorant a moving shot can still get lucky.</li>
         <li><b>View and mouse:</b> sensitivity uses Valorant's 0.07 degrees per mouse count, as listed by sensitivity converters. The 103 degree view is the commonly quoted figure, not one checked against Riot.</li>
       </ul></details>
-    <div class="row"><button id="back2" class="main" type="button">Done</button></div>
-  </section>
+  </div></section>
 </main>
 <script type="module" src="game.js"></script></body></html>
