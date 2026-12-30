@@ -217,6 +217,27 @@ document.addEventListener('pointerlockchange', () => { if (!document.pointerLock
 addEventListener('mousedown', e => { if (playing && e.button === 0) shoot(e.timeStamp); });
 $('practice').onclick = () => start('practice'); $('test').onclick = () => start('test'); $('quit').onclick = () => window.close();
 
+/* ---------- updates ---------- */
+const tr = window.trainer;
+if (tr) {
+  let act = 'check'; const b = $('upBtn'), m = $('upMsg');
+  const set = (a, label, msg, main) => { act = a; b.textContent = label; b.className = main ? 'main' : 'quiet'; m.textContent = msg; b.disabled = false; };
+  const check = async quiet => {
+    b.disabled = true; if (!quiet) m.textContent = 'Checking...';
+    const r = await tr.check();
+    if (r.state === 'ready') set('install', `Update to ${r.version}`, '', true);
+    else if (r.state === 'installer') set('download', `Get version ${r.version}`, 'This one needs the new installer.', true);
+    else set('check', 'Check for updates', quiet ? '' : r.state === 'latest' ? 'You have the newest version.' : "Couldn't check for updates.");
+  };
+  b.onclick = async () => {
+    if (act === 'check') return check(false);
+    if (act === 'download') return tr.openDownload();
+    b.disabled = true; m.textContent = 'Updating...';
+    if (!await tr.install()) set('check', 'Check for updates', 'The update did not finish. Try again in a few minutes.');
+  };
+  tr.version().then(v => { $('ver').textContent = `Version ${v}`; }); check(true);
+} else $('update').hidden = true;
+
 /* ---------- frame ---------- */
 function size() { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
 addEventListener('resize', size); size(); showCfg(); place();
@@ -232,6 +253,6 @@ function frame() {
   rifle.position.z += (-0.62 - rifle.position.z) * 0.25;
   renderer.render(scene, cam); requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
+requestAnimationFrame(frame); tr?.ready();
 
 globalThis.__cst = () => ({ x: body.x, yaw, pitch, bot: bot.visible ? bot.position.x : null });   // read-only, for the automated check

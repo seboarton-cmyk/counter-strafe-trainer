@@ -2,13 +2,13 @@ Unicode true
 !define N "Counter Strafe Trainer"
 !define K "Software\Microsoft\Windows\CurrentVersion\Uninstall\CounterStrafeTrainer"
 Name "${N}"
-OutFile "dist\Counter-Strafe-Trainer-Setup.exe"
+OutFile "download\Counter-Strafe-Trainer-Setup.exe"
 Icon "icon.ico"
 UninstallIcon "icon.ico"
 RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\Programs\Counter Strafe Trainer"
 SetCompressor /SOLID lzma
-SetCompressorDictSize 16
+SetCompressorDictSize 64
 !include x64.nsh
 !include LogicLib.nsh
 Page instfiles
@@ -23,12 +23,13 @@ FunctionEnd
 Section
   SetOutPath "$INSTDIR"
   ClearErrors
-  File /r "dist\win\win-unpacked\*"
+  ; dxcompiler.dll is only for WebGPU, which this app does not use
+  File /r /x dxcompiler.dll "dist\win\win-unpacked\*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$DESKTOP\${N}.lnk" "$INSTDIR\${N}.exe"
   CreateShortcut "$SMPROGRAMS\${N}.lnk" "$INSTDIR\${N}.exe"
   WriteRegStr HKCU "${K}" "DisplayName" "${N}"
-  WriteRegStr HKCU "${K}" "DisplayVersion" "1.0.0"
+  WriteRegStr HKCU "${K}" "DisplayVersion" "1.1.0"
   WriteRegStr HKCU "${K}" "DisplayIcon" "$INSTDIR\${N}.exe"
   WriteRegStr HKCU "${K}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${K}" "NoModify" 1

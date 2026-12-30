@@ -1,0 +1,66 @@
+{
+  "version": "1.1.0",
+  "shell": 1,
+  "files": {
+    "fonts/BARLOW-LICENSE.txt": {
+      "sha256": "186d750eb496a4c17a76385f82be6aea2ac1cf2de074a811d63786cf374ea73f",
+      "size": 4377
+    },
+    "fonts/SAIRA-LICENSE.txt": {
+      "sha256": "0e2ccc5da1dd979f08ba82bca2fb61592506a1e58d3cbfc26d904f0db71bd812",
+      "size": 4403
+    },
+    "fonts/barlow-latin-500-normal.woff2": {
+      "sha256": "2bb52fb4fc06f72bb4207d0ef3961530ae27fb9cddbda5581d70b14ba44e3d4e",
+      "size": 21796
+    },
+    "fonts/barlow-latin-600-normal.woff2": {
+      "sha256": "87bea23eaaaeb69ed2a687734cdb54e8dd37f9abd02b19501d744a20e154e77a",
+      "size": 22724
+    },
+    "fonts/saira-condensed-latin-700-normal.woff2": {
+      "sha256": "3480355c79ae6995264f8511b6ee1f360a4098716c9cc4210738232280b3f261",
+      "size": 18348
+    },
+    "fonts/saira-condensed-latin-800-normal.woff2": {
+      "sha256": "17c3c4d157b160f24665caf2b6a31b8e4cd969a3453f8df9b6020440ebb752a4",
+      "size": 18328
+    },
+    "game.js": {
+      "sha256": "43f6982c0303861fd7d88fdf7d00ff9bcbf46d26303c6c99fe1e28f02ef8d984",
+      "size": 19399
+    },
+    "icon.png": {
+      "sha256": "ed4c942da2bf91fc57380b7119ba1cf9013e901112246963af949f92b0ee00c6",
+      "size": 16840
+    },
+    "index.html": {
+      "sha256": "75c54f9f1fe105a6bb5a38b79f884743d68590f6be963a62b4fd30e28990d087",
+      "size": 3505
+    },
+    "lib/LICENSE": {
+      "sha256": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc",
+      "size": 1081
+    },
+    "lib/three.core.js": {
+      "sha256": "d1b39908842386771ba74ea324af1e0e9778f9c3667a95fb2e4bef07038519a7",
+      "size": 1500994
+    },
+    "lib/three.module.js": {
+      "sha256": "39285d39d35cc2200d6f702a4ecdd72289ee905fdc47efee823b3b254221e25d",
+      "size": 675006
+    },
+    "model.js": {
+      "sha256": "d81fda80b58c0f69f24c3c00c68dc4aa3cd7a0fc6ca5081fbff82b538c2dc38c",
+      "size": 2969
+    },
+    "style.css": {
+      "sha256": "4dc2df4746a2b057b31fdcf9fb5811104f81a9efc1c695fc03a72ab231faceb2",
+      "size": 5914
+    },
+    "version.json": {
+      "sha256": "1ab1f8ad2aef9a17500cba357a51af553c0eb20bd064b15f235bea92069dc56c",
+      "size": 23
+    }
+  }
+}

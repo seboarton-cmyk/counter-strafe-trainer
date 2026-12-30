@@ -5,7 +5,10 @@
   "npmRebuild": false,
   "files": [
     "app/**/*",
+    "shell/**/*",
     "package.json",
+    "LICENSE",
+    "THIRD-PARTY.md",
     "!node_modules/**/*"
   ],
   "electronLanguages": [
@@ -16,5 +19,6 @@
   },
   "win": {
     "icon": "icon.ico"
-  }
+  },
+  "copyright": "Copyright (c) 2026 seboarton-cmyk"
 }

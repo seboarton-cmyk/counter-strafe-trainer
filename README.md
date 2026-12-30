@@ -4,7 +4,7 @@ A Windows app for practising counter strafing. Peek from the pillar with A or D,
 
 ## Install
 
-Open `Counter-Strafe-Trainer-Setup.exe`. It is too big to keep in this repository, so build it with the steps below or get it from the Releases page if one has been published. The app isn't signed, so Windows may ask you to choose "More info", then "Run anyway".
+[Download the installer](https://github.com/seboarton-cmyk/counter-strafe-trainer/raw/main/download/Counter-Strafe-Trainer-Setup.exe) and open it. The app isn't signed, so Windows may ask you to choose "More info", then "Run anyway".
 
 ## Where the numbers come from
 
@@ -27,3 +27,15 @@ npm test            # check the movement timings
 npm run unpacked    # build the Windows app
 npm run installer   # needs NSIS (makensis)
 ```
+
+## Put out an update
+
+1. Change the files in `app/`.
+2. Run `npm run release -- 1.2.0` with the new version number. This rewrites `update.json`.
+3. Commit and push everything to `main`.
+
+Installed apps check `update.json` when they open and show an Update button. This needs the repository to be public. Changes in `shell/` need a new installer: raise `SHELL` in `shell/updater.cjs` and `shell` in `release.mjs`, then build the installer again.
+
+## Copyright
+
+Copyright (c) 2026 seboarton-cmyk. All rights reserved. See [LICENSE](LICENSE) and [THIRD-PARTY.md](THIRD-PARTY.md).
