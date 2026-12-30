@@ -1,5 +1,5 @@
 {
-  "version": "1.3.0",
+  "version": "1.4.0",
   "shell": 1,
   "files": {
     "fonts/BARLOW-LICENSE.txt": {
@@ -27,16 +27,16 @@
       "size": 18328
     },
     "game.js": {
-      "sha256": "10229d0cf21b2764c1351e45057caffbb1e1c6952a75aa5ccc75d5f233a3cf6e",
-      "size": 25042
+      "sha256": "7389dfe429af28023068e520ddbc324f137c50cdaaea98ccb3c73f2134e3ac05",
+      "size": 25933
     },
     "icon.png": {
       "sha256": "ed4c942da2bf91fc57380b7119ba1cf9013e901112246963af949f92b0ee00c6",
       "size": 16840
     },
     "index.html": {
-      "sha256": "7b38602910fa32d3de3fb42983eb061fb62efeefd08579c4d50984c6720b3171",
-      "size": 4252
+      "sha256": "979f3e0f90566b6146981376581e484362f251a09d6b374fdec377542a69000b",
+      "size": 4557
     },
     "lib/LICENSE": {
       "sha256": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc",
@@ -51,19 +51,19 @@
       "size": 675006
     },
     "model.js": {
-      "sha256": "d81fda80b58c0f69f24c3c00c68dc4aa3cd7a0fc6ca5081fbff82b538c2dc38c",
-      "size": 2969
+      "sha256": "ac5472e4ceb193a38483a3e592f078d60ba146321c638d334cc20bdfefd982fb",
+      "size": 3357
     },
     "scenarios.js": {
       "sha256": "903d8aac56e82246e557c653f43f6b3e7302694016fb93e22d0091574d6e0eda",
       "size": 3944
     },
     "style.css": {
-      "sha256": "579541e1898bd54978fe39e5f8bce18b1a0e8cce39620091784e2bd9155142e1",
-      "size": 7467
+      "sha256": "bc69c71f10344ef0406ff10530748cdb1da0971e3f910949e7dadb0c6a1dd71e",
+      "size": 7498
     },
     "version.json": {
-      "sha256": "95b960d12ef2e2722946881cb95401468db2dee9eb7f5b23f43a79d4a9bc9252",
+      "sha256": "601d72ee0786aab31d94e76b2476cc481408d50b92094067da906ff716d3e737",
       "size": 23
     }
   }

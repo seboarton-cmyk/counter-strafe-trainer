@@ -24,7 +24,7 @@ if (!died) { spawnSync('taskkill', ['/PID', String(plain.pid), '/T', '/F']); awa
 
 // 3. play with real Windows key and mouse events
 async function launch(e, args = []) { const app = await _electron.launch({ executablePath: e, args: [...args, ...GL], env: { ...process.env, ...launch.env } }); const p = await app.firstWindow(); p.on('pageerror', x => check('no page error', false, x.message)); await w(4000); return { app, p }; }
-const strafe = (a, b, tap, shoot, hold = 500) => [[0, 'down', a], [hold, 'up', a], [hold + 1, 'down', b], [hold + 1 + tap, 'up', b], [hold + shoot, 'press'], [hold + shoot + 30, 'release']].sort((x, y) => x[0] - y[0]);
+const strafe = (a, b, tap, shoot, hold = 500) => [[0, 'down', a], [hold, 'up', a], ...(b ? [[hold + 1, 'down', b], [hold + 1 + tap, 'up', b]] : []), [hold + shoot, 'press'], [hold + shoot + 30, 'release']].sort((x, y) => x[0] - y[0]);
 async function play(label) {
   const { app, p } = await launch(exe); const v = await p.innerText('#ver'); console.log(label, v);
   console.log('gpu', await p.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'), e = g?.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'none'; }));
@@ -36,10 +36,12 @@ async function play(label) {
   const ms = (n, k) => Number((n.match(new RegExp(`(-?\\d+) ms ${k}`)) || n.match(new RegExp(`${k} (-?\\d+) ms`)) || [])[1]);
   const y0 = await p.evaluate(() => __cst().yaw); input(Array.from({ length: 50 }, (_, i) => [i * 8, 'move', 10, 0])); await w(200);
   const turn = (y0 - await p.evaluate(() => __cst().yaw)) * 180 / Math.PI; check(`${label}: 500 mouse counts at 0.4 turn 14 degrees`, Math.abs(turn - 14) < 0.2, `${turn.toFixed(2)} degrees`);
-  for (const [n, a, b, tap, s, want] of [['clean stop to the right', D, AK, 70, 130, /^(Clean|Hit|Stopped)/], ['clean stop to the left', AK, D, 70, 130, /^(Clean|Hit|Stopped)/], ['early click', D, AK, 70, 40, /^Too early/], ['second key held', AK, D, 400, 300, /^Held too long/]]) {
+  const old = label.includes('1.1');
+  for (const [n, a, b, tap, s, want] of [['clean stop to the right', D, AK, 70, 130, /^(Clean|Hit|Stopped)/], ['clean stop to the left', AK, D, 70, 130, /^(Clean|Hit|Stopped)/], ['no counter strafe', D, 0, 0, 200, /^No counter strafe/], ['early click', D, AK, 70, 40, /^Too early/], ['second key held', AK, D, 400, 300, /^Held too long/]]) {
+    if (old && !b) continue;
     const sent = input(strafe(a, b, tap, s)); await w(400); const r = await read(), T = (k, c) => Number(sent.find(e => e[0] === k && (c == null || e[1] == c))[2]);
     const real = T('press') - T('up', a), got = ms(r.n, 'Let go to shot'); check(`${label}: ${n}`, want.test(r.v), r.v); check(`${label}: timing of ${n}`, Math.abs(real - got) <= 4, `sent ${real.toFixed(1)} ms, app read ${got} ms`);
-    if (/early|held/.test(n) && !label.includes('1.1')) check(`${label}: a moving shot sprays`, /sprayed/.test(r.v));
+    if (/early|held|no counter/.test(n) && !old) check(`${label}: a moving shot sprays`, /sprayed/.test(r.v));
     if (n === 'clean stop to the left') shot(`${label}-playing`); await w(500);
   }
   input([[0, 'down', ESC], [60, 'up', ESC]]); await w(900); check(`${label}: Esc opens the menu`, await p.evaluate(() => !document.body.classList.contains('play'))); shot(`${label}-menu`);

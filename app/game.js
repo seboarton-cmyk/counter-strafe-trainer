@@ -1,5 +1,5 @@
 import * as T from './lib/three.module.js';
-import { advance, timeTo, judge, DEADZONE } from './model.js';
+import { advance, timeTo, judge, countered, DEADZONE } from './model.js';
 import { SCENARIOS, MIX, pick, headShows } from './scenarios.js';
 const $ = i => document.getElementById(i);
 
@@ -10,7 +10,7 @@ const GUNS = {   // run speed m/s, shots per second, first-shot spread in degree
   classic: { run: 5.73, rate: 6.75, spread: 0.4, sprint: 2.3 },
 };
 const YAW = 0.07;                      // Valorant: degrees per mouse count at sensitivity 1
-const DEF = { gun: 'phantom', sens: 0.4, vol: 0.5, build: 264, scene: 'short', bests: {}, cross: 'white', size: 6, dot: false };
+const DEF = { gun: 'phantom', sens: 0.4, vol: 0.5, build: 264, scene: 'short', bests: {}, cross: 'white', size: 6, dot: false, must: true };
 const CROSS = { white: '#ffffff', green: '#3dff6e', cyan: '#35f3ff', yellow: '#fff23d', pink: '#ff5ad1' };
 let cfg = { ...DEF };
 try { cfg = { ...DEF, ...JSON.parse(localStorage.getItem('cst') || '{}') }; } catch {}
@@ -30,12 +30,13 @@ $('crossSize').oninput = e => { cfg.size = +e.target.value; save(); showCross();
 $('crossDot').onchange = e => { cfg.dot = e.target.checked; save(); showCross(); };
 showCross();
 function showCfg() {
-  $('gun').value = cfg.gun; $('sens').value = cfg.sens; $('vol').value = cfg.vol;
+  $('must').checked = cfg.must; $('gun').value = cfg.gun; $('sens').value = cfg.sens; $('vol').value = cfg.vol;
   $('build').value = cfg.build; $('buildOut').textContent = `${cfg.build} ms`;
 }
 $('gun').onchange = e => { cfg.gun = e.target.value; save(); };
 $('sens').onchange = e => { const v = +e.target.value; if (v > 0 && v <= 10) cfg.sens = v; showCfg(); save(); };
 $('vol').oninput = e => { cfg.vol = +e.target.value; save(); };
+$('must').onchange = e => { cfg.must = e.target.checked; save(); };
 $('build').oninput = e => { cfg.build = +e.target.value; showCfg(); save(); };
 $('reset').onclick = () => { cfg.build = DEF.build; showCfg(); save(); };
 
@@ -104,7 +105,7 @@ function sound(kind) {
     for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
     const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2600; n.buffer = b; g.gain.value = cfg.vol * 0.5; n.connect(f).connect(g); n.start();
   } else {
-    const o = ac.createOscillator(); o.frequency.value = kind === 'head' ? 1320 : 880; g.gain.setValueAtTime(cfg.vol * 0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18); o.connect(g); o.start(t); o.stop(t + 0.2);
+    const o = ac.createOscillator(); o.type = kind === 'bad' ? 'square' : 'sine'; o.frequency.value = kind === 'bad' ? 130 : kind === 'head' ? 1320 : 880; g.gain.setValueAtTime(cfg.vol * 0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18); o.connect(g); o.start(t); o.stop(t + 0.2);
   }
 }
 
@@ -148,7 +149,7 @@ addEventListener('mousemove', e => {
 });
 
 /* ---------- shooting ---------- */
-const ray = new T.Raycaster(); let lastShot = -1e9, mode = 'practice', shots = [];
+const ray = new T.Raycaster(); let lastShot = -1e9, follow = false, mode = 'practice', shots = [];
 let shown = 'short', sc = SCENARIOS.short, waves = 0, due = null;   // shown: the layout on screen
 function layout(k) { shown = k; sc = SCENARIOS[k]; for (const [n, q] of Object.entries(sets)) q.g.visible = n === k; }
 const clearBots = () => bots.forEach(b => { b.up = b.g.visible = false; b.run = b.seen = null; });
@@ -181,10 +182,11 @@ function gone(b, t) {
 function shoot(t) {
   if (t - lastShot < 1000 / gun().rate - 2) return;
   advTo(t); lastShot = t; const g = gun(), f = Math.abs(body.v) / g.run;
-  const wild = f > DEADZONE, live = bots.filter(b => b.up), eye = new T.Vector3(body.x, EYE, 0), look = new T.Euler(pitch, yaw, 0, 'YXZ');
+  // follow: after a good stop you may keep shooting without strafing again
+  const wild = f > DEADZONE || (cfg.must && (peek ? !countered(peek) : !follow)), live = bots.filter(b => b.up), eye = new T.Vector3(body.x, EYE, 0), look = new T.Euler(pitch, yaw, 0, 'YXZ');
   scene.updateMatrixWorld();
   let h, got;
-  for (let n = 0; n < 40; n++) {   // too fast: the bullet sprays anywhere in the running cone, and one that would hit is thrown again
+  for (let n = 0; n < 40; n++) {   // too fast, or no counter strafe: the bullet sprays anywhere in the running cone, and one that would hit is thrown again
     const a = Math.random() * Math.PI * 2, m = Math.sqrt(Math.random()) * (g.spread + (wild ? g.sprint : 0)) * Math.PI / 180;
     ray.set(eye, new T.Vector3(Math.cos(a) * Math.tan(m), Math.sin(a) * Math.tan(m), -1).applyEuler(look).normalize());
     h = ray.intersectObjects([...solid, ...sets[shown].hit, ...live.flatMap(b => b.parts)], false)[0];
@@ -199,23 +201,26 @@ function shoot(t) {
   live.forEach(b => { if (b.run) b.run.shot = true; });
   if (peek) grade(t, hit, hs, first == null ? null : Math.max(0, t - first));
   else if (hit) say('', 'Hit, but not counted', 'You need a strafe before each shot.');
+  else if (cfg.must && !follow) { sound('bad'); say('bad', 'Strafe first', 'Shots spray until you strafe and counter strafe.'); }
   else if (!shots.length) say('', 'Strafe first', 'Hold A or D until you are moving at speed, then stop and shoot.');
 }
 const say = (c, a, b) => { $('verdict').className = c; $('verdict').firstElementChild.textContent = a; $('verdict').lastElementChild.textContent = b; };
 const K = s => s > 0 ? 'D' : 'A';
 function grade(t, hit, hs, saw) {
   const p = peek, S = K(p.strafe), O = K(-p.strafe), max = gun().run;
-  const r = judge({ v: body.v, max, strafe: p.strafe, relAt: p.relAt, oppAt: p.oppAt, at: t, accurateAt: p.accurateAt, held: dir() });
+  const r = judge({ v: body.v, max, strafe: p.strafe, relAt: p.relAt, oppAt: p.oppAt, at: t, accurateAt: p.accurateAt, held: dir(), must: cfg.must });
   const ms = n => `${Math.round(n)} ms`; let head, txt;
   if (r.kind === 'early') { head = 'Too early'; txt = `Your shot sprayed. Click about ${ms(Math.max(1, timeTo(body.v, DEADZONE * max, dir())))} later.`; }
   else if (r.kind === 'running') { head = 'Still running'; txt = `Your shot sprayed because ${S} was still down. Let go and tap ${O} before you click.`; }
   else if (r.kind === 'overheld') { head = 'Held too long'; txt = `${O} was down so long that you started running the other way, so your shot sprayed. Make it a shorter tap.`; }
+  else if (r.kind === 'nocounter') { head = 'No counter strafe'; txt = r.gap == null ? `You only let go of ${S}, so your shot sprayed. Tap ${O} as you let go.` : `${O} came ${ms(r.gap)} after you let go, too late to stop you, so your shot sprayed.`; }
   else {
     head = r.kind === 'slow' ? hit ? 'Hit, but slow' : 'Stopped, but slow' : hit ? hs ? 'Clean, headshot' : 'Clean hit' : 'Clean stop, missed aim';
     txt = r.late != null ? `You were accurate ${ms(r.late)} before you clicked. ` : '';
     txt += r.gap == null ? `You didn't tap ${O}.` : r.gap > 30 ? `${O} came ${ms(r.gap)} late.` : r.gap < -30 ? `Both keys were down for ${ms(-r.gap)}.` : 'Good key swap.';
   }
   if (hit && bots.some(b => b.up)) txt += ' One more to find.';
+  if (!r.ok) sound('bad'); follow = r.ok;
   say(r.ok ? 'ok' : 'bad', head, txt);
   shots.push({ ok: r.ok, hit, gap: r.gap, delay: r.delay, late: r.late, kind: r.kind, saw }); peek = null;
   chart(t, r, max, saw); tally();
@@ -263,7 +268,7 @@ async function start(m) {
   locking = false; if (!document.pointerLockElement) return;
   const resume = m === 'practice' && canResume();
   mode = m; played = cfg.scene; if (!resume) { shots = []; body.x = 0; yaw = pitch = 0; marks.forEach(k => k.visible = false); $('nums').replaceChildren(); $('chart').width = $('chart').width; }
-  body.v = 0; clock = performance.now(); trace = [[clock, 0]]; log = []; peek = null; lastShot = clock; due = null; waves = 0;
+  body.v = 0; clock = performance.now(); trace = [[clock, 0]]; log = []; peek = null; lastShot = clock; due = null; waves = 0; follow = false;
   if (cfg.scene !== 'mix') layout(cfg.scene); wave(body.x, clock); tally(); say('', '', resume ? '' : cfg.scene === 'mix' ? MIX.about : sc.about);
   document.activeElement?.blur(); document.body.classList.add('play'); playing = true;
 }
@@ -275,7 +280,7 @@ function finish() {
   const ok = shots.filter(s => s.ok).length, hit = shots.filter(s => s.hit).length, d = avg('delay', shots.filter(s => s.ok));
   const c = {}; shots.forEach(s => { if (!s.ok) c[s.kind] = (c[s.kind] || 0) + 1; });
   const worst = Object.entries(c).sort((a, b) => b[1] - a[1])[0], old = cfg.bests[cfg.scene];
-  const tip = !worst ? 'Every stop was clean. Work on clicking sooner.' : { early: 'Most misses were clicks before you had stopped.', overheld: 'Most misses came from holding the second key too long.', running: 'Most misses were shots with the strafe key still down.', gone: 'Most misses were enemies who got back to cover.' }[worst[0]];
+  const tip = !worst ? 'Every stop was clean. Work on clicking sooner.' : { early: 'Most misses were clicks before you had stopped.', overheld: 'Most misses came from holding the second key too long.', running: 'Most misses were shots with the strafe key still down.', nocounter: 'Most misses were stops without tapping the opposite key.', gone: 'Most misses were enemies who got back to cover.' }[worst[0]];
   if (!old || ok > old.ok || (ok === old.ok && hit > old.hit)) { cfg.bests[cfg.scene] = { ok, hit }; save(); }
   const el = $('result'), b = document.createElement('b'), p = document.createElement('span'); b.textContent = `${(SCENARIOS[cfg.scene] || MIX).name}: ${ok} of 20 clean stops`;
   p.textContent = `${hit} hit the target.${d ? ` Average time from letting go to a clean shot: ${Math.round(d)} ms.` : ''} ${tip}${old ? ` Your best before this was ${old.ok}.` : ''}`;
@@ -324,4 +329,4 @@ function frame() {
 }
 requestAnimationFrame(frame); tr?.ready();
 
-globalThis.__cst = () => ({ x: body.x, yaw, pitch, scene: shown, bots: bots.filter(b => b.up).map(b => ({ x: b.g.position.x, z: b.g.position.z, seen: b.seen != null })) });   // read-only, for the automated check
+globalThis.__cst = () => ({ x: cam.position.x, yaw, pitch, scene: shown, bots: bots.filter(b => b.up).map(b => ({ x: b.g.position.x, z: b.g.position.z, seen: b.seen != null })) });   // read-only, for the automated check

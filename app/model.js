@@ -57,7 +57,12 @@ export function timeTo(v, level, dir, max) {
   return t;
 }
 
-// Judge one shot. p: {v, max, strafe(-1|1), relAt, oppAt, oppUp, at, accurateAt, held}
+// Was the opposite key tapped in time to do the stopping? By LATE ms after letting go you have all but stopped anyway.
+export const LATE = 120;
+export const countered = p => p.oppAt != null && (p.relAt == null || p.oppAt - p.relAt <= LATE);
+
+// Judge one shot. With p.must, stopping without a counter strafe is a failed shot.
+// p: {v, max, strafe(-1|1), relAt, oppAt, oppUp, at, accurateAt, held}
 export function judge(p) {
   const ok = Math.abs(p.v) <= DEADZONE * p.max + 1e-9;
   const r = { ok, gap: null, delay: null, late: null };
@@ -68,5 +73,6 @@ export function judge(p) {
   else if (Math.sign(p.v) === -p.strafe) r.kind = 'overheld';
   else if (p.held === p.strafe) r.kind = 'running';
   else r.kind = 'early';
+  if (ok && p.must && !countered(p)) { r.ok = false; r.kind = 'nocounter'; }
   return r;
 }

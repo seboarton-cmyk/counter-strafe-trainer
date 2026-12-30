@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import {advance,timeTo,judge,STOP,DEADZONE} from '../app/model.js';
+import {advance,timeTo,judge,countered,STOP,DEADZONE} from '../app/model.js';
 const near=(a,b,e=1e-6)=>assert.ok(Math.abs(a-b)<=e,`${a} vs ${b}`);
 for(const [n,d] of [['counter',-1],['release',0]]) test(`${n}: matches all three published times`,()=>{
   STOP[n].forEach((t,i)=>{const s=advance({x:0,v:5.4},d,t,5.4);near(s.v,[.61,.25,0][i]*5.4,1e-9);near(timeTo(5.4,[.61,.25,0][i]*5.4,d),t)})});
@@ -13,3 +13,7 @@ test('judge',()=>{const b={max:5.4,strafe:1,relAt:0,oppAt:5,at:120,accurateAt:10
   assert.equal(judge({...b,v:1.4}).kind,'clean');assert.equal(judge({...b,v:1.6}).kind,'early');assert.equal(judge({...b,v:-2}).kind,'overheld');
   assert.equal(judge({...b,v:5.4,held:1,relAt:null}).kind,'running');assert.equal(judge({...b,v:0,at:400}).kind,'slow');
   console.log('accurate after counter',timeTo(5.4,DEADZONE*5.4,-1),'release',timeTo(5.4,DEADZONE*5.4,0))});
+test('stopping without a counter strafe fails only when it is required',()=>{const b={v:0,max:5.4,strafe:1,relAt:0,oppAt:null,at:200,accurateAt:107,held:0};
+  assert.equal(judge(b).kind,'clean');const r=judge({...b,must:true});assert.equal(r.kind,'nocounter');assert.equal(r.ok,false);
+  assert.equal(judge({...b,must:true,oppAt:5}).ok,true);assert.equal(judge({...b,must:true,oppAt:-20}).ok,true);assert.equal(judge({...b,must:true,oppAt:150}).kind,'nocounter');
+  assert.equal(judge({...b,must:true,v:4}).kind,'early');assert.equal(countered({oppAt:3,relAt:null}),true)});

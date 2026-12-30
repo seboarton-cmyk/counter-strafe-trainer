@@ -31,6 +31,7 @@
         <div><div id="crossCol" role="group" aria-label="Crosshair colour"></div>
         <label for="crossSize">Size</label><input id="crossSize" type="range" min="3" max="16" step="1">
         <label class="tick"><input id="crossDot" type="checkbox"> Centre dot</label></div></div>
+      <label class="tick" id="mustRow"><input id="must" type="checkbox"> Punish shots without a counter strafe</label>
       <label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.05">
       <label for="build">Time to reach full speed: <output id="buildOut"></output></label><input id="build" type="range" min="140" max="400" step="4">
       <button id="reset" class="quiet" type="button">Reset to 264 ms</button>
@@ -40,7 +41,7 @@
         <li><b>From Valorant's wiki and patch notes:</b> run speed, fire rate and first-shot spread (the rifles use the Phantom's and Vandal's numbers, the pistol the Classic's), and being accurate below 27.5% of run speed (patch 3.0).</li>
         <li><b>From a Riot developer's 2020 Phantom test, reported second-hand:</b> after a counter strafe you are at 25% speed in 104 ms and stopped in 160 ms. Just letting go takes 110 ms and 170 ms. Riot called these approximate.</li>
         <li><b>Estimates:</b> the time to build up to full speed, because no published figure turned up. The 264 ms start value assumes Valorant keeps its game engine's default. Slide it until it feels like your game. Stopping with the pistol is an estimate too. The scenario layouts are made up for practice, not copied from Valorant maps.</li>
-        <li><b>Stricter than Valorant:</b> any shot fired above 27.5% speed sprays across the full running spread and can't hit. In Valorant a moving shot can still get lucky.</li>
+        <li><b>Stricter than Valorant:</b> if you stop without tapping the opposite key, your shot sprays and counts as a miss. In Valorant, just letting go also makes you accurate, about 6 ms later. You can turn this off. Also, any shot fired above 27.5% speed sprays across the full running spread and can't hit. In Valorant a moving shot can still get lucky.</li>
         <li><b>View and mouse:</b> sensitivity uses Valorant's 0.07 degrees per mouse count, as listed by sensitivity converters. The 103 degree view is the commonly quoted figure, not one checked against Riot.</li>
       </ul></details>
     <p class="copy">Copyright © 2026 seboarton-cmyk. All rights reserved. Unofficial, not connected to Riot Games.</p>
