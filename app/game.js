@@ -5,7 +5,8 @@ import { makeSky, makeFloorMirror, makePipeline, displace, sunView } from './gra
 import { bake } from './bake.js';
 import { makeFigure, makeRifle, makeEffects } from './actors.js';
 import { summary, plot, tiles, mean, WHY } from './stats.js';
-import { SCENARIOS, MIX, GRID, nextCell, pick, headShows } from './scenarios.js';
+import { makeCoach, STEPS } from './coach.js';
+import { SCENARIOS, MIX, GRID, SIDE, TUTOR, nextCell, pick, headShows } from './scenarios.js';
 const $ = i => document.getElementById(i);
 
 /* ---------- settings ---------- */
@@ -20,7 +21,8 @@ const CROSS = { white: '#ffffff', green: '#3dff6e', cyan: '#35f3ff', yellow: '#f
 let cfg = { ...DEF };
 try { cfg = { ...DEF, ...JSON.parse(localStorage.getItem('cst') || '{}') }; } catch {}
 if (cfg.best) { cfg.bests = { short: cfg.best, ...cfg.bests }; delete cfg.best; }   // saved by version 1.1
-if (cfg.scene !== 'mix' && cfg.scene !== 'grid' && !SCENARIOS[cfg.scene]) cfg.scene = 'short';
+const EXTRA = { tutor: TUTOR, side: SIDE, mix: MIX, grid: GRID }, LIST = [['tutor', TUTOR], ['side', SIDE], ...Object.entries(SCENARIOS), ['mix', MIX], ['grid', GRID]];
+if (!EXTRA[cfg.scene] && !SCENARIOS[cfg.scene]) cfg.scene = 'short';
 if (cfg.map !== 'random' && !MAPS[cfg.map]) cfg.map = DEF.map;
 if (!['auto', 'high', 'mid', 'low'].includes(cfg.gfx)) cfg.gfx = 'auto';
 if (!Array.isArray(cfg.hist)) cfg.hist = [];
@@ -103,7 +105,7 @@ const board = new T.Group(), cell = i => [(i % 3 - 1) * GRID.gap, GRID.y + (1 - 
   for (const q of [-1, 1]) { box(W + 0.16, 0.08, 0.2, 0, GRID.y + q * (W / 2 + 0.02), GRID.z - 0.38, rim, board); box(0.08, W + 0.12, 0.2, q * (W / 2 + 0.02), GRID.y, GRID.z - 0.38, rim, board); box(0.12, 0.6, 0.12, q * W * 0.36, 0.1, GRID.z - 0.42, rim, board); }
   for (let i = 0; i < 9; i++) { const [x, y, z] = cell(i), o = new T.Mesh(new T.TorusGeometry(GRID.r + 0.03, 0.018, 10, 40), rim), d = new T.Mesh(new T.CircleGeometry(GRID.r + 0.02, 36), sock); o.position.set(x, y, z - 0.33); d.position.set(x, y, z - 0.335); board.add(o, d); }
   const lit = new T.MeshStandardMaterial({ color: '#ff5140', roughness: 0.35, emissive: '#ff2a18', emissiveIntensity: 0.55 }); for (let i = 0; i < GRID.lit; i++) { const o = new T.Mesh(new T.SphereGeometry(GRID.r, 36, 24), lit); o.castShadow = true; board.add(o); balls.push(o); }
-  board.visible = false; scene.add(board); sets.grid = { g: board, hit: [back] }; }
+  board.visible = false; scene.add(board); sets.grid = { g: board, hit: [back] }; for (const k of ['side', 'tutor']) sets[k] = { g: new T.Group(), hit: [] }; }
 // maps: built the first time they are shown
 const looks = {}, pmrem = new T.PMREMGenerator(renderer), dot = document.createElement('canvas'), snow = new T.Points(new T.BufferGeometry(), new T.PointsMaterial({ color: '#ffffff', size: 0.045, map: new T.CanvasTexture(dot), depthWrite: false, transparent: true, opacity: 0.85 }));
 dot.width = dot.height = 32; { const x = dot.getContext('2d'); x.fillStyle = '#fff'; x.beginPath(); x.arc(16, 16, 15, 0, 7); x.fill(); }
@@ -153,7 +155,7 @@ function sound(kind) {
     const n = ac.createBufferSource(), b = ac.createBuffer(1, ac.sampleRate * 0.09, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * Math.min(1, i / 180)) * (1 - i / d.length) ** 2.5;
     const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420 + Math.random() * 160; n.buffer = b; n.playbackRate.value = 0.9 + Math.random() * 0.2; g.gain.value = cfg.vol * 0.42; n.connect(f).connect(g); n.start();
   } else {
-    const o = ac.createOscillator(); o.type = kind === 'bad' ? 'square' : 'sine'; o.frequency.value = kind === 'bad' ? 130 : kind === 'head' ? 1320 : 880; g.gain.setValueAtTime(cfg.vol * 0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18); o.connect(g); o.start(t); o.stop(t + 0.2);
+    const o = ac.createOscillator(); o.type = kind === 'bad' ? 'square' : 'sine'; o.frequency.value = kind === 'bad' ? 130 : kind === 'head' ? 1320 : kind === 'good' ? 1050 : 880; g.gain.setValueAtTime(cfg.vol * 0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18); o.connect(g); o.start(t); o.stop(t + 0.2);
   }
 }
 
@@ -187,9 +189,10 @@ function setKey(k, down, t) {
     if (k === peek.strafe) { peek.relAt = down ? null : t; if (down) peek.oppAt = null; }
     else if (down) peek.oppAt = t;
   }
-  $(k < 0 ? 'kA' : 'kD').classList.toggle('on', down);
+  $(k < 0 ? 'kA' : 'kD').classList.toggle('on', down); coach?.key(k, down, t, pace(), top());
 }
 const CODE = { KeyA: -1, KeyD: 1 }, MOVE = { KeyW: 'fwd', KeyS: 'back', ShiftLeft: 'walk', ShiftRight: 'walk' };
+let coach = null;
 function setMove(k, down, t) { if (held[k] === down) return; advTo(t); held[k] = down; const el = { fwd: 'kW', back: 'kS' }[k]; if (el) $(el).classList.toggle('on', down); }
 addEventListener('keydown', e => { if (!playing) return; if (!/^(F\d+|Escape)$/.test(e.code)) e.preventDefault(); if (e.repeat) return; if (CODE[e.code]) setKey(CODE[e.code], true, e.timeStamp); else if (MOVE[e.code]) setMove(MOVE[e.code], true, e.timeStamp); });
 addEventListener('keyup', e => { if (CODE[e.code]) setKey(CODE[e.code], false, e.timeStamp); else if (MOVE[e.code]) setMove(MOVE[e.code], false, e.timeStamp); });
@@ -204,12 +207,13 @@ addEventListener('mousemove', e => {
 const ray = new T.Raycaster(); let lastShot = -1e9, follow = false, mode = 'practice', shots = [];
 let shown = 'short', sc = SCENARIOS.short, waves = 0, due = null;   // shown: the layout on screen
 const aim = () => shown === 'grid';
-function layout(k) { shown = k; sc = SCENARIOS[k] || GRID; document.body.classList.toggle('aim', k === 'grid'); if (k === 'grid' && !playing) balls.forEach((b, i) => b.position.set(...cell([1, 3, 8][i]))); for (const [n, q] of Object.entries(sets)) q.g.visible = n === k;
+function layout(k) { shown = k; sc = SCENARIOS[k] || EXTRA[k]; document.body.classList.toggle('aim', k === 'grid'); document.body.classList.toggle('tutor', k === 'tutor'); if (k === 'grid' && !playing) balls.forEach((b, i) => b.position.set(...cell([1, 3, 8][i]))); for (const [n, q] of Object.entries(sets)) q.g.visible = n === k;
   gfx.walls([...sc.walls.map(w => [...w, 3.7]), [0, -21, 40, 0.6, 5.4], [-13, -8, 0.6, 40, 4.4], [13, -8, 0.6, 40, 4.4]]); }
 const clearBots = () => bots.forEach(b => { b.up = b.g.visible = false; b.run = b.seen = null; });
 function wave(t) { const px = body.x, pz = body.z;   // place the next enemies out of the player's sight
   if (cfg.scene === 'mix' && waves % 3 === 0) { const l = Object.keys(SCENARIOS).filter(k => k !== shown); layout(l[Math.floor(Math.random() * l.length)]); }
   waves++; clearBots(); if (aim()) return newRun();
+  if (sc.fixed) { const b = bots[0]; b.g.position.set(sc.fixed[0], 0, sc.fixed[1]); b.up = b.g.visible = true; return; }
   if (sc.out) {
     const [x, z] = sc.walls[Math.floor(Math.random() * sc.walls.length)], side = Math.random() < 0.5 ? -1 : 1;
     const b = bots[0]; b.run = { x0: x, x: x, v: 0, side, t, phase: 'out', goAt: 0, shot: false }; b.g.position.set(x, 0, z - 0.6); b.up = b.g.visible = true;
@@ -282,12 +286,26 @@ function shoot(t) {
   if (h && !hit && !bots.some(b => b.parts.includes(h.object))) fx.impact(h.point, h.face.normal, DUST[onMap]);
   if (hit) { sound(hs ? 'head' : 'body'); fx.kill(got.g, h.point, hs); got.up = got.g.visible = false; got.run = null; if (!bots.some(b => b.up)) due = t + pause(); }
   live.forEach(b => { if (b.run) b.run.shot = true; });
+  if (coach) { const p = peek, max = g.run, r = p && judge({ v: pace(), max, strafe: p.strafe, relAt: p.relAt, oppAt: p.oppAt, at: t, accurateAt: p.accurateAt, held: dir(), must: true }); coach.shot(r, hit, timeTo(pace(), DEADZONE * max, dir())); follow = !!r?.ok; if (r) peek = null; return; }
   if (peek) grade(t, hit, hs, first == null ? null : Math.max(0, t - first));
   else if (f > DEADZONE) { sound('bad'); say('bad', 'Still moving', 'Your shot sprayed. Stop before you click.'); }
   else if (hit) say('', 'Hit, but not counted', 'You need a strafe before each shot.');
   else if (cfg.must && !follow) { sound('bad'); say('bad', 'Strafe first', 'Shots spray until you strafe and counter strafe.'); }
   else if (!shots.length) say('', 'Strafe first', 'Hold A or D until you are moving at speed, then stop and shoot.');
 }
+let drawn = '', graduate = null;
+function teach(now, v) {   // the tutorial panel
+  coach.frame(now, v, top(), !keys[1] && !keys[-1]); const q = coach.cue(), st = STEPS[coach.step], id = [q.text, coach.step, coach.good, coach.note?.n, coach.done].join();
+  if (id !== drawn) {
+    drawn = id; const n = coach.note, was = $('coNote').dataset.n; $('coStep').textContent = coach.done ? 'Tutorial finished' : `Step ${coach.step + 1} of ${STEPS.length}: ${st.name}`; $('coCue').textContent = q.text; $('coach').className = q.now ? 'now' : q.quiet ? 'quiet' : '';
+    $('coPips').replaceChildren(...Array.from({ length: st.need }, (_, i) => { const e = document.createElement('i'); if (coach.done || i < coach.good) e.className = 'y'; return e; }));
+    $('coNote').textContent = n?.text || ''; $('coNote').className = n?.ok ? 'ok' : n?.ok === false ? 'bad' : ''; $('coAbout').textContent = coach.done ? 'Next up is left and right practice, with no prompts.' : st.about;
+    $('kA').classList.toggle('want', q.keys.includes(-1)); $('kD').classList.toggle('want', q.keys.includes(1)); if (n && `${n.n}` !== was) { $('coNote').dataset.n = n.n; if (n.ok === false) sound('bad'); else if (n.ok) sound('good'); }
+  }
+  if (coach.done && graduate == null) { graduate = now + 3200; cfg.learned = true; save(); }
+  if (graduate != null && now > graduate) { graduate = coach = null; cfg.scene = 'side'; save(); shots = []; played = 'side'; follow = false; peek = null; ['kA', 'kD'].forEach(k => $(k).classList.remove('want')); layout('side'); heads('practice'); fx.clear(); wave(now); tally(); say('ok', 'Left and right practice', 'You decide when to go. Strafe one way, stop, shoot, then go the other way.'); }
+}
+const heads = m => ['tl0', 'tl1', 'tl2'].forEach((k, i) => { $(k).textContent = (aim() ? ['Hits', 'Accuracy', m === 'test' ? 'Time left' : 'Time per target'] : ['Clean stops', 'Shots', 'Let go to shot'])[i]; });
 const say = (c, a, b) => { $('verdict').className = c; $('verdict').firstElementChild.textContent = a; $('verdict').lastElementChild.textContent = b; };
 const K = s => s > 0 ? 'D' : 'A';
 function grade(t, hit, hs, saw) {
@@ -304,7 +322,7 @@ function grade(t, hit, hs, saw) {
     txt = r.late != null ? `You were accurate ${ms(r.late)} before you clicked. ` : '';
     txt += r.gap == null ? `You didn't tap ${O}.` : r.gap > 30 ? `${O} came ${ms(r.gap)} late.` : r.gap < -30 ? `Both keys were down for ${ms(-r.gap)}.` : 'Good key swap.';
   }
-  if (hit && bots.some(b => b.up)) txt += ' One more to find.';
+  if (hit && bots.some(b => b.up)) txt += ' One more to find.'; if (shown === 'side') txt += ` Now go ${p.strafe > 0 ? 'left' : 'right'}.`;
   if (!r.ok) sound('bad'); follow = r.ok;
   say(r.ok ? 'ok' : 'bad', head, txt);
   shots.push({ ok: r.ok, hit, gap: r.gap, delay: r.delay, late: r.late, kind: r.kind, saw }); peek = null;
@@ -313,7 +331,7 @@ function grade(t, hit, hs, saw) {
 }
 const avg = (k, l) => { const a = l.map(s => s[k]).filter(v => v != null); return a.length ? a.reduce((x, y) => x + y) / a.length : null; };
 function tally() {
-  if (aim()) return tallyGrid(performance.now());
+  if (aim()) return tallyGrid(performance.now()); if (coach) return;
   const ok = shots.filter(s => s.ok).length, n = shots.length, l = mode === 'test' ? shots : shots.slice(-20);
 $('score').textContent = n ? `${Math.round(ok / n * 100)}%` : '0%'; $('count').textContent = mode === 'test' ? `${n} of 20` : n; $('pace').textContent = `${Math.round(avg('delay', shots.filter(s => s.ok)) ?? 0)} ms`;
   $('dots').replaceChildren(...Array.from({ length: 20 }, (_, i) => { const e = document.createElement('i'); if (l[i]) e.className = l[i].ok ? 'y' : 'n'; return e; }));
@@ -333,15 +351,15 @@ function chart(at, r, max, saw) {
   x.fillStyle = r.ok ? '#63d2c3' : '#ff6470'; x.fillRect(X(at) - 1.5, 0, 3, H); x.restore();
   x.fillStyle = '#fff'; x.font = `700 ${rem * 1.1}px Saira`; x.textBaseline = 'middle'; ['A', 'D'].forEach((k, i) => x.fillText(k, 2, base + rem * 0.35 + row / 2 + i * (row + rem * 0.35)));
   const f = v => v == null ? 'None' : `${Math.round(v)} ms`;
-  $('nums').replaceChildren(...[['Key swap gap', f(r.gap)], ['Let go to shot', f(r.delay)], ['Saw them to shot', f(saw)], ['Speed at shot', `${Math.round(Math.abs(pace()) / max * 100)}%`]].map(([a, b]) => { const d = document.createElement('div'), t = document.createElement('dt'), v = document.createElement('dd'); t.textContent = a; v.textContent = b; d.append(t, v); return d; }));
+  $('nums').replaceChildren(...[['Key swap gap', f(r.gap)], ['Let go to shot', f(r.delay)], ...(sc.fixed ? [] : [['Saw them to shot', f(saw)]]), ['Speed at shot', `${Math.round(Math.abs(pace()) / max * 100)}%`]].map(([a, b]) => { const d = document.createElement('div'), t = document.createElement('dt'), v = document.createElement('dd'); t.textContent = a; v.textContent = b; d.append(t, v); return d; }));
 }
 
 /* ---------- menu and flow ---------- */
 let locking = false, played = null, screen = 'title', left = -1e9;
 const canResume = () => mode === 'practice' && shots.length > 0 && played === cfg.scene;
-const label = () => { $('practiceText').textContent = canResume() ? 'Continue practice' : 'Practice'; };
+const label = () => { $('practiceText').textContent = cfg.scene === 'tutor' ? 'Start tutorial' : canResume() ? 'Continue practice' : 'Practice'; }; label();
 const FOCUS = { title: 'play', setup: 'practice', settings: 'sens', progress: 'proScene', results: 'again' };
-const metaOf = k => SCENARIOS[k] || (k === 'grid' ? GRID : MIX), nameOf = k => metaOf(k).name, testsOf = k => cfg.hist.filter(h => k ? h.scene === k : h.scene !== 'grid'), msText = v => v == null ? 'None yet' : `${Math.round(v)} ms`;
+const metaOf = k => SCENARIOS[k] || EXTRA[k], nameOf = k => metaOf(k).name, testsOf = k => cfg.hist.filter(h => k ? h.scene === k : h.scene !== 'grid'), msText = v => v == null ? 'None yet' : `${Math.round(v)} ms`;
 function show(n) {
   screen = n; document.body.dataset.screen = n; $('msg').textContent = ''; for (const k of ['setup', 'progress', 'settings']) $(`tab-${k}`).setAttribute('aria-current', k === n ? 'page' : 'false');
   if (n === 'setup') info(); if (n === 'progress') progress(); $(FOCUS[n]).focus({ preventScroll: true }); size();
@@ -356,13 +374,14 @@ function cards(host, list, cur, key, extra) {
 }
 function info() {   // the panel about the chosen scenario
   const k = cfg.scene, g = k === 'grid', l = testsOf(k), b = cfg.bests[k], last = l.slice(-20), top = g ? Math.max(20, Math.ceil(Math.max(0, ...last.map(h => h.ok)) / 20) * 20) : 20; $('infoName').textContent = nameOf(k); $('infoAbout').textContent = metaOf(k).about;
-  $('test').textContent = g ? `${GRID.seconds}-second run` : '20-shot test'; $('infoPlotName').textContent = g ? 'Hits in your last runs' : 'Clean stops in your last tests'; $('how').textContent = g ? 'Shoot the lit targets as fast as you can. In a run, the clock starts on your first shot. Esc brings you back here.' : 'Strafe with A or D, let go, tap the opposite key, and click once you have stopped. W and S also move, Shift walks, and Esc brings you back here.';
+  const T0 = k === 'tutor'; for (const id of ['test', 'infoStats', 'infoPlot', 'infoPlotName']) $(id).style.display = T0 ? 'none' : '';
+  $('test').textContent = g ? `${GRID.seconds}-second run` : '20-shot test'; $('infoPlotName').textContent = g ? 'Hits in your last runs' : 'Clean stops in your last tests'; $('how').textContent = T0 ? 'Four short steps: get up to speed, stop fast, shoot as you stop, then do it without help. After that it moves on to left and right practice.' : g ? 'Shoot the lit targets as fast as you can. In a run, the clock starts on your first shot. Esc brings you back here.' : 'Strafe with A or D, let go, tap the opposite key, and click once you have stopped. W and S also move, Shift walks, and Esc brings you back here.';
   tiles($('infoStats'), [[g ? 'Best run' : 'Best test', b ? g ? `${b.ok} hits` : `${b.ok} of 20` : 'None yet'], [g ? 'Runs finished' : 'Tests finished', `${l.length}`]]);
   plot($('infoPlot'), last.map(h => ({ y: h.ok, tip: g ? `${h.ok} hits, ${h.hit}% accuracy` : `${h.ok} of 20 clean stops` })), { max: top, ticks: [0, top / 2, top], label: $('infoPlotName').textContent });
 }
 const when = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 function progress() {
-  const sel = $('proScene'), k = sel.value; sel.replaceChildren(...[['', 'All strafe scenarios'], ...[...Object.keys(SCENARIOS), 'mix', 'grid'].map(k => [k, nameOf(k)])].map(([v, t]) => new Option(t, v))); sel.value = k || '';
+  const sel = $('proScene'), k = sel.value; sel.replaceChildren(...[['', 'All strafe scenarios'], ...LIST.slice(1).map(([k, q]) => [k, q.name])].map(([v, t]) => new Option(t, v))); sel.value = k || '';
   const g = k === 'grid', l = testsOf(k), ten = l.slice(-10), any = l.length > 0; $('proNone').hidden = any; for (const id of ['proStats', 'proPlots', 'proTable']) $(id).style.display = any ? '' : 'none'; if (!any) return;
   tiles($('proStats'), [[g ? 'Runs finished' : 'Tests finished', `${l.length}`], [g ? 'Best run' : 'Best test', `${Math.max(...l.map(h => h.ok))} ${g ? 'hits' : 'of 20'}`], [g ? 'Average hits' : 'Average clean stops', mean(ten.map(h => h.ok)).toFixed(1), `last ${ten.length} of your ${g ? 'runs' : 'tests'}`], g ? ['Average accuracy', `${Math.round(mean(ten.map(h => h.hit)))}%`, `last ${ten.length} of your runs`] : ['Average let go to shot', msText(mean(ten.map(h => h.delay))), 'clean stops only']]);
   const p = l.slice(-40), top = Math.max(200, Math.ceil(Math.max(...p.map(h => h.delay || 0)) / 100) * 100);
@@ -373,7 +392,7 @@ function progress() {
 $('proScene').onchange = progress;
 const pickMap = () => { const l = Object.keys(MAPS).filter(k => k !== onMap); return l[Math.floor(Math.random() * l.length)]; };
 function showScenes() {
-  cards('scenes', [...Object.entries(SCENARIOS), ['mix', MIX], ['grid', GRID]], cfg.scene, 'scene', k => cfg.bests[k] && (k === 'grid' ? `${cfg.bests[k].ok} hits` : `${cfg.bests[k].ok}/20`)); cards('maps', [...Object.entries(MAPS), ['random', RANDOM]], cfg.map, 'map');
+  cards('scenes', LIST, cfg.scene, 'scene', k => k === 'tutor' ? cfg.learned && 'Done' : cfg.bests[k] && (k === 'grid' ? `${cfg.bests[k].ok} hits` : `${cfg.bests[k].ok}/20`)); cards('maps', [...Object.entries(MAPS), ['random', RANDOM]], cfg.map, 'map');
   layout(cfg.scene === 'mix' ? 'hidden' : cfg.scene); if (cfg.map !== 'random') dress(cfg.map); else if (!onMap) dress(pickMap());
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -389,23 +408,23 @@ async function start(m) {
   mode = m; played = cfg.scene; if (!resume) { shots = []; body.x = body.z = 0; yaw = pitch = 0; fx.clear(); $('nums').replaceChildren(); $('last').classList.add('none'); }
   if (cfg.map === 'random' && !resume) dress(pickMap());
   body.vx = body.vz = 0; clock = performance.now(); trace = [[clock, 0]]; log = []; peek = null; lastShot = clock; due = null; waves = 0; follow = false;
-  if (cfg.scene !== 'mix') layout(cfg.scene); ['tl0', 'tl1', 'tl2'].forEach((k, i) => { $(k).textContent = (aim() ? ['Hits', 'Accuracy', m === 'test' ? 'Time left' : 'Time per target'] : ['Clean stops', 'Shots', 'Let go to shot'])[i]; }); wave(clock); tally(); say('', '', resume ? '' : aim() && m === 'test' ? 'The clock starts on your first shot.' : metaOf(cfg.scene).about);
+  if (cfg.scene !== 'mix') layout(cfg.scene); heads(m); graduate = null; drawn = ''; coach = cfg.scene === 'tutor' ? makeCoach() : null; $('coNote').dataset.n = ''; wave(clock); tally(); say('', '', resume ? '' : aim() && m === 'test' ? 'The clock starts on your first shot.' : metaOf(cfg.scene).about);
   document.activeElement?.blur(); document.body.classList.add('play'); playing = true; size();
 }
 function stop() {
-  if (!playing) return; letGo(); playing = false; document.body.classList.remove('play'); left = performance.now();
+  if (!playing) return; coach = null; ['kA', 'kD'].forEach(k => $(k).classList.remove('want')); letGo(); playing = false; document.body.classList.remove('play'); left = performance.now();
   label(); showScenes(); show('setup'); $('last').classList.toggle('none', !shots.length);
 }
 function finish() {
   const ok = shots.filter(s => s.ok).length, hit = shots.filter(s => s.hit).length, d = avg('delay', shots.filter(s => s.ok));
   const c = {}; shots.forEach(s => { if (!s.ok) c[s.kind] = (c[s.kind] || 0) + 1; });
   const worst = Object.entries(c).sort((a, b) => b[1] - a[1])[0], old = cfg.bests[cfg.scene];
-  const tip = !worst ? 'Every stop was clean. Work on clicking sooner.' : { early: 'Most misses were clicks before you had stopped.', overheld: 'Most misses came from holding the second key too long.', running: 'Most misses were shots with the strafe key still down.', nocounter: 'Most misses were stops without tapping the opposite key.', gone: 'Most misses were enemies who got back to cover.' }[worst[0]];
+  const tip = !worst ? hit < 10 ? 'Every stop was clean. Now work on your aim.' : 'Every stop was clean. Work on clicking sooner.' : { early: 'Most misses were clicks before you had stopped.', overheld: 'Most misses came from holding the second key too long.', running: 'Most misses were shots with the strafe key still down.', nocounter: 'Most misses were stops without tapping the opposite key.', gone: 'Most misses were enemies who got back to cover.' }[worst[0]];
   if (!old || ok > old.ok || (ok === old.ok && hit > old.hit)) { cfg.bests[cfg.scene] = { ok, hit }; save(); }
   $('resPlotName').textContent = 'Time from letting go to each shot, in ms'; $('resWhyName').textContent = 'What went wrong';
   const sum = summary(shots, cfg.scene, onMap), all = [...shots], again = mode; cfg.hist.push(sum); if (cfg.hist.length > 400) cfg.hist.shift(); save();
   $('resName').textContent = `${nameOf(cfg.scene)}, ${MAPS[onMap].name}`; $('resScore').textContent = `${ok} of 20 clean stops`; $('resBest').textContent = !old ? 'Your first test here.' : ok > old.ok ? `New best. It was ${old.ok}.` : `Your best is ${old.ok}.`;
-  tiles($('resStats'), [['Hits', `${hit} of 20`], ['Let go to shot', d == null ? 'No clean stops' : msText(d), 'average of clean stops'], ['Saw them to shot', sum.saw == null ? 'No hits' : msText(sum.saw), 'average of hits'], ['Key swap gap', msText(sum.gap), 'average']]);
+  tiles($('resStats'), [['Hits', `${hit} of 20`], ['Let go to shot', d == null ? 'No clean stops' : msText(d), 'average of clean stops'], ['Saw them to shot', sc.fixed ? 'Always in view' : sum.saw == null ? 'No hits' : msText(sum.saw), sc.fixed ? '' : 'average of hits'], ['Key swap gap', msText(sum.gap), 'average']]);
   const bars = Object.entries(c).sort((a, b) => b[1] - a[1]); $('resWhy').replaceChildren(...bars.map(([k, n]) => { const r = document.createElement('div'), a = document.createElement('span'), v = document.createElement('b'), i = document.createElement('i'); a.textContent = WHY[k] || k; v.textContent = n; i.style.width = `${n / 20 * 100}%`; r.append(a, v, i); return r; })); $('result').textContent = tip;
   stop(); show('results'); const top = Math.max(300, Math.ceil(Math.max(...all.map(s => Math.min(900, s.delay || 0))) / 100) * 100);
   plot($('resPlot'), all.map((s, i) => ({ y: s.delay == null ? null : Math.min(top, s.delay), ok: s.ok, tip: `Shot ${i + 1}: ${s.delay == null ? 'no strafe key let go' : msText(s.delay)}, ${s.ok ? 'clean' : (WHY[s.kind] || '').toLowerCase()}` })), { max: top, ticks: [0, top / 2, top], line: false, label: 'Time from letting go to each shot' });
@@ -431,7 +450,7 @@ $('gfx').onchange = e => { cfg.gfx = e.target.value; save(); slow = 0; quality(T
 const tr = window.trainer;
 if (tr) {
   let act = 'check'; const b = $('upBtn'), m = $('upMsg');
-  const set = (a, label, msg, main) => { act = a; b.textContent = label; b.className = main ? 'main' : 'quiet'; m.textContent = msg; b.disabled = false; };
+  const set = (a, label, msg, main) => { act = a; b.textContent = label; b.className = main ? 'main' : 'quiet'; m.textContent = msg; b.disabled = false; $('upBig').hidden = !main; $('upBig').disabled = false; $('upBig').textContent = label; };
   const check = async quiet => {
     b.disabled = true; if (!quiet) m.textContent = 'Checking...';
     const r = await tr.check();
@@ -439,6 +458,7 @@ if (tr) {
     else if (r.state === 'installer') set('download', `Get version ${r.version}`, 'This one needs the new installer.', true);
     else set('check', 'Check for updates', quiet ? '' : r.state === 'latest' ? 'You have the newest version. A brand new one can take 5 minutes to reach you.' : "Couldn't check for updates.");
   };
+  $('upBig').onclick = () => { $('upBig').disabled = true; $('upBig').textContent = 'Updating...'; b.click(); };
   b.onclick = async () => {
     if (act === 'check') return check(false);
     if (act === 'download') return tr.openDownload();
@@ -470,7 +490,8 @@ function frame(now) {   // the display's own frame time keeps strafing even
     move(s, wish(), Math.max(0, now - clock), top(), accel()); room(s); s.v = Math.hypot(s.vx, s.vz); shownV = signed(s.vx, s.vz);
     stride = s.v > gun().run * (WALK + 0.05) ? stride + s.v * dt / 1000 : 0; if (stride > 1.75) { stride -= 1.75; sound('step'); }
     if (due != null && now >= due) { due = null; wave(now); }
-    for (const b of bots) if (b.up) { if (b.run) moveBot(b, now); if (b.up && b.seen == null && headShows(sc, s.x, b.g.position.x, b.g.position.z, s.z)) b.seen = now; }
+    for (const b of bots) if (b.up) { if (b.run) moveBot(b, now); if (b.up && !sc.fixed && b.seen == null && headShows(sc, s.x, b.g.position.x, b.g.position.z, s.z)) b.seen = now; }
+    if (coach) teach(now, shownV);
     if (aim() && run) { tallyGrid(now); if (mode === 'test' && run.t0 != null && now - run.t0 >= GRID.seconds * 1000) finishGrid(); }
     const f = Math.abs(s.v) / gun().run, fast = f > DEADZONE;
     $('mps').textContent = Math.abs(s.v).toFixed(1); $('fill').style.transform = `scaleX(${f})`; $('speed').classList.toggle('fast', fast); $('state').textContent = fast ? 'Too fast to shoot' : 'Accurate';
@@ -485,4 +506,4 @@ function frame(now) {   // the display's own frame time keeps strafing even
 }
 requestAnimationFrame(frame); tr?.ready();
 
-globalThis.__cst = () => ({ x: cam.position.x, z: cam.position.z, v: shownV, yaw, pitch, scene: shown, map: onMap, hq: hq > 0, level: hq, screen, calls: gfx.calls(), tris: renderer.info.render.triangles, targets: aim() ? balls.map(b => b.position.toArray()) : [], bots: bots.filter(b => b.up).map(b => ({ x: b.g.position.x, z: b.g.position.z, seen: b.seen != null })) });   // read-only, for the automated check
+globalThis.__cst = () => ({ at: body.x, x: cam.position.x, z: cam.position.z, v: shownV, yaw, pitch, scene: shown, map: onMap, hq: hq > 0, level: hq, screen, coach: coach && { step: coach.step, good: coach.good, side: coach.side, phase: coach.phase, note: coach.note?.text }, calls: gfx.calls(), tris: renderer.info.render.triangles, targets: aim() ? balls.map(b => b.position.toArray()) : [], bots: bots.filter(b => b.up).map(b => ({ x: b.g.position.x, z: b.g.position.z, seen: b.seen != null })) });   // read-only, for the automated check

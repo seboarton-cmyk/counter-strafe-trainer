@@ -1,5 +1,5 @@
 {
-  "version": "1.9.0",
+  "version": "1.10.0",
   "shell": 1,
   "files": {
     "actors.js": {
@@ -9,6 +9,10 @@
     "bake.js": {
       "sha256": "918d13a4942fa0caa5b3348dce0e4c9fcdbbe069914c7b6f25984a1987af525f",
       "size": 1318
+    },
+    "coach.js": {
+      "sha256": "8711e030a9a7f78f7cff627cac49e27019c8d956baca5cf1f5c5bec5954e39c2",
+      "size": 5746
     },
     "fonts/BARLOW-LICENSE.txt": {
       "sha256": "186d750eb496a4c17a76385f82be6aea2ac1cf2de074a811d63786cf374ea73f",
@@ -35,8 +39,8 @@
       "size": 18328
     },
     "game.js": {
-      "sha256": "b5193cce0d96ebfea96a8798bb739ea091ebb2b82f15dbde477a879b0c25d8b6",
-      "size": 51823
+      "sha256": "24cc143c87b7cda8744cd07bbdd100366c0aa420b2e76515c49fb8f8c5b30c44",
+      "size": 55449
     },
     "graphics.js": {
       "sha256": "f87872b5b74bf3767a616afc91ed8db433089555973dfffe5966e8de13a6d256",
@@ -75,8 +79,8 @@
       "size": 9426
     },
     "index.html": {
-      "sha256": "6e52213e497f72d05368826d6766ee8e892b75e65114369febda52fe0cd68e45",
-      "size": 8385
+      "sha256": "d2f25cf9b5d3ce3dadcbaf5583824f9e834ee850dce6fba86c59e2b035403d96",
+      "size": 8596
     },
     "lib/CopyShader.js": {
       "sha256": "a33057d5ac91c43304c186ac0e8816e62bb2ed471d3a00ff3018dfd5c0389718",
@@ -119,20 +123,20 @@
       "size": 5177
     },
     "scenarios.js": {
-      "sha256": "5d8d6f43535c9345768bc299744becc9a1bb3f74cca1c13669b3533a028178d6",
-      "size": 4620
+      "sha256": "823d8855744814f9e9d5ff00bbcca34decc9d636813a1f852050ded845dab1d8",
+      "size": 5038
     },
     "stats.js": {
       "sha256": "d9a19ea234ac4ec15365962f5dcbb98392b6e6fa3b22c15f9813455204b4b315",
       "size": 4027
     },
     "style.css": {
-      "sha256": "cd0a901cd6e76cb386701aa771fc2788f02bca2c8323bf38a7a1088d35436a7c",
-      "size": 13513
+      "sha256": "de3f9b1ff3c952e17f1db53bd0c447871bcfc22bc77bca29001fac05751f59b6",
+      "size": 14679
     },
     "version.json": {
-      "sha256": "d9a153bb662fa45537feb7c52c718852a71eaedc1ce264165d1e1d9e3db7662b",
-      "size": 23
+      "sha256": "82dbc88b62554b7445edf27d73db31d39b928b6652976e481dbf32384c724d3e",
+      "size": 24
     }
   }
 }

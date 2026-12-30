@@ -20,6 +20,9 @@ export const SCENARIOS = {
 export const GRID = { name: 'Aim grid', about: 'A 3 by 3 grid of targets. Each hit lights a new one. Pure aim, no strafing.', edge: 0, count: 0, walls: [], spots: [], lit: 3, seconds: 60, z: -8, y: 1.72, gap: 0.92, r: 0.21 };
 // The next target: never one that is lit, and never the one just hit.
 export function nextCell(lit, last, rnd = Math.random) { const l = Array.from({ length: 9 }, (_, i) => i).filter(i => !lit.includes(i) && i !== last); return l[Math.floor(rnd() * l.length)]; }
+// One enemy in the open, always in view. The tutorial uses the same place and then leads into it.
+export const SIDE = { name: 'Left and right', about: 'One enemy in the open. Go left and right, stop, and shoot.', edge: 7, count: 1, walls: [], spots: [], fixed: [0, -11], wait: [120, 120] };
+export const TUTOR = { ...SIDE, name: 'Tutorial', about: 'Tells you when to let go, tap and shoot, and corrects each try.' };
 export const MIX = { name: 'Mix', about: 'The layout changes every three targets.' };
 
 // Does a tall wall block the line from the player at (px, 0) to (x, z)?

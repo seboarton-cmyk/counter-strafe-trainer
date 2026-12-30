@@ -65,3 +65,10 @@ details{margin-top:1.4rem;padding:1rem 1.4rem;background:var(--raise);border-rad
 .aim #move,.aim #last,.aim .key{display:none!important}.aim #dots{display:block;height:4px;background:rgba(255,255,255,.2)}.aim #dots i{display:block;background:var(--good);transform-origin:left}
 *{scrollbar-color:#47515e transparent;scrollbar-width:thin}
 #scenes{gap:.15rem}#scenes button{padding:.5rem .8rem}
+#coach{display:none;top:3vh;left:50%;transform:translateX(-50%);width:min(46rem,92vw);padding:1rem 1.6rem 1.1rem;text-align:center;background:rgba(14,17,21,.8);border-radius:.35rem}
+.tutor #coach{display:block}.tutor #tally,.tutor #verdict,.tutor #last{display:none}
+#coStep{font-size:1.05rem;color:#c9d0d8}#coCue{display:block;margin:.3rem 0 .55rem;font:700 2.7rem/1.1 Saira,sans-serif;color:#fff}#coach.now #coCue{color:var(--good)}#coach.quiet #coCue{color:#a9b2bd}
+#coPips{display:flex;justify-content:center;gap:.4rem}#coPips i{width:2.4rem;height:.4rem;background:rgba(255,255,255,.2)}#coPips .y{background:var(--good)}
+#coNote{margin:.7rem 0 .1rem;font-size:1.25rem;font-weight:600}#coNote:empty{display:none}#coNote.ok{color:var(--good)}#coNote.bad{color:#ff8a93}#coAbout{font-size:1.02rem;color:#c9d0d8}
+#keys kbd.want{box-shadow:0 0 0 3px var(--good);color:#fff}
+#update button.main,#title nav #upBig{background:var(--good);border-color:var(--good);color:#0e1115}#update button.main{font-size:1.25rem;padding:.35rem 1.2rem}#update button.main:hover,#title nav #upBig:hover,#title nav #upBig:focus{background:#8be5d9}#title nav #upBig[hidden]{display:none}

@@ -55,7 +55,7 @@ const m = JSON.parse(fs.readFileSync('update.json')), up = path.join(ud, 'update
 fs.cpSync('app', path.join(up, m.version), { recursive: true }); fs.writeFileSync(path.join(up, 'current.json'), JSON.stringify(m)); await play(`updated-${m.version}`);
 
 // 5. scenarios, real download and swap of an update
-{ const { app, p } = await launch(exe); const names = await p.$$eval('#scenes button', l => l.map(b => b.id)); check('all seven scenarios are listed', names.length === 7);
+{ const { app, p } = await launch(exe); const names = await p.$$eval('#scenes button', l => l.map(b => b.id)); check('all nine scenarios are listed', names.length === 9);
   if (await p.isVisible('#play')) await p.click('#play');
   for (const n of names) { await p.click(`#${n}`); await p.click('#practice'); await w(2200); const s = await p.evaluate(() => [document.body.classList.contains('play') ? 'play' : '', __cst().bots.length + __cst().targets.length, __cst().scene]); check(`scenario ${n}`, s[0] === 'play' && s[1] > 0, s.join(' ')); await p.evaluate(() => document.exitPointerLock()); await w(1500); }
   await app.close(); await w(800); }
