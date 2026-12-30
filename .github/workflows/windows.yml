@@ -1,0 +1,29 @@
+name: Windows test
+on:
+  workflow_dispatch:
+  push:
+    branches: [windows-test]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Unit tests
+        run: npm test
+      - name: Tools
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/tools" && cd "$RUNNER_TEMP/tools" && npm init -y >/dev/null
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i playwright@1.63.0 electron@45.8.3 --no-audit --no-fund
+          node node_modules/electron/install.js
+          mkdir -p "$GITHUB_WORKSPACE/shots"
+      - name: Install, open, play, uninstall
+        run: node test/windows/run.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screenshots, path: shots }
